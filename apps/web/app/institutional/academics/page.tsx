@@ -31,6 +31,8 @@ export default function InstitutionalAcademicsPage() {
   const [selectedAssignment, setSelectedAssignment] = useState('')
   const [marks, setMarks] = useState<Record<string, string>>({})
   const [submissionText, setSubmissionText] = useState<Record<string, string>>({})
+  const [submissionFiles, setSubmissionFiles] = useState<Record<string, File | null>>({})
+  const [mySubmissions, setMySubmissions] = useState<Record<string, any>>({})
   const [gradeInputs, setGradeInputs] = useState<Record<string, string>>({})
   const [examCode, setExamCode] = useState('')
   const [examTitle, setExamTitle] = useState('')
@@ -52,13 +54,14 @@ export default function InstitutionalAcademicsPage() {
     setLoading(true); setError('')
     try {
       if (studentMode) {
-        const [examRows, assignmentRows, resultRows, gpaRow] = await Promise.all([
-          api.getInstitutionalExams(), api.getInstitutionalAssignments(), api.getMyResults(), api.getMyGpa(),
+        const [examRows, assignmentRows, resultRows, gpaRow, submissionRows] = await Promise.all([
+          api.getInstitutionalExams(), api.getInstitutionalAssignments(), api.getMyResults(), api.getMyGpa(), api.getMyAssignmentSubmissions(),
         ])
         setExams(Array.isArray(examRows) ? examRows : [])
         setAssignments(Array.isArray(assignmentRows) ? assignmentRows : [])
         setResults(Array.isArray(resultRows) ? resultRows : [])
         setGpa(gpaRow)
+        setMySubmissions(Object.fromEntries((submissionRows || []).map((row: any) => [row.assignment_id, row])))
       } else if (parentMode) {
         const linked = await api.getMyLinkedStudents()
         setLinkedStudents(linked)
@@ -155,13 +158,30 @@ export default function InstitutionalAcademicsPage() {
   }
 
   const submitAssignment = async (id: string) => {
+    const content = submissionText[id] || ''
+    const file = submissionFiles[id]
+    if (!content.trim() && !file) { setError('Enter a response or attach a file before submitting.'); return }
     setSaving(true); setError(''); setSuccess('')
     try {
-      await api.submitInstitutionalAssignment(id, submissionText[id] || '')
+      const uploaded = file ? await api.uploadInstitutionalAssignmentFile(id, file) : null
+      await api.submitInstitutionalAssignment(id, content, uploaded?.id)
       setSuccess('Assignment submitted.')
       setSubmissionText(previous => ({ ...previous, [id]: '' }))
+      setSubmissionFiles(previous => ({ ...previous, [id]: null }))
+      await load()
     } catch (err: any) { setError(err?.response?.data?.detail || 'Could not submit assignment.') }
     finally { setSaving(false) }
+  }
+
+  const downloadAssignmentFile = async (assignmentId: string, fileId: string, filename: string) => {
+    try {
+      const blob = await api.downloadAssignmentFile(assignmentId, fileId)
+      const url = window.URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url; anchor.download = filename
+      document.body.appendChild(anchor); anchor.click(); anchor.remove()
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000)
+    } catch (err: any) { setError(err?.response?.data?.detail || 'Unable to download the assignment file.') }
   }
 
   const loadSubmissions = async (id: string) => {
@@ -219,9 +239,15 @@ export default function InstitutionalAcademicsPage() {
 
         {selectedExam && <Card><CardContent className="p-5"><h2 className="font-semibold">Enter marks</h2><div className="mt-4 space-y-3">{students.map(student => <div key={student.id} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2"><div><p className="text-sm font-medium">{student.name}</p><p className="text-xs text-slate-500">{student.registration_number}</p></div><input type="number" min="0" step="0.5" value={marks[student.id] || ''} onChange={e => setMarks(previous => ({ ...previous, [student.id]: e.target.value }))} placeholder="Marks" className="h-10 w-28 rounded-lg border border-slate-300 px-3 text-sm" /></div>)}</div><div className="mt-4 flex justify-end"><Button onClick={() => void enterMarks()} disabled={saving || !students.length}>Save marks (unpublished)</Button></div></CardContent></Card>}
 
-        {assignments.length > 0 && <Card><CardContent className="p-5"><h2 className="font-semibold">Assignments</h2><div className="mt-4 space-y-4">{assignments.map(item => <div key={item.id} className="border-b border-slate-100 pb-4"><div className="flex flex-wrap justify-between gap-2"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-slate-500">Due {new Date(item.due_at).toLocaleString()} · Max {item.max_marks}</p></div>{facultyMode && <Button size="sm" variant="outline" onClick={() => void loadSubmissions(item.id)}>View submissions</Button>}</div>{studentMode && <div className="mt-3 flex flex-col gap-2 sm:flex-row"><textarea rows={2} value={submissionText[item.id] || ''} onChange={e => setSubmissionText(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Paste your assignment response here..." className="flex-1 rounded-lg border border-slate-300 p-3 text-sm" /><Button size="sm" onClick={() => void submitAssignment(item.id)} disabled={saving || !(submissionText[item.id] || '').trim()}>Submit</Button></div>}</div>)}</div></CardContent></Card>}
+        {assignments.length > 0 && <Card><CardContent className="p-5"><h2 className="font-semibold">Assignments</h2><div className="mt-4 space-y-4">{assignments.map(item => {
+          const submission = mySubmissions[item.id]
+          return <div key={item.id} className="border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap justify-between gap-2"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-slate-500">Due {new Date(item.due_at).toLocaleString()} · Max {item.max_marks}</p><p className="mt-1 text-sm text-slate-600">{item.description}</p></div>{facultyMode && <Button size="sm" variant="outline" onClick={() => void loadSubmissions(item.id)}>View submissions</Button>}</div>
+            {studentMode && (submission ? <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm"><p className="font-medium">Submitted · {submission.status}</p><p className="mt-1 text-xs text-slate-500">{new Date(submission.submitted_at).toLocaleString()} · {submission.marks_obtained ?? 'Not graded'}</p>{submission.feedback && <p className="mt-2">{submission.feedback}</p>}{submission.file && <Button size="sm" variant="outline" className="mt-2" onClick={() => void downloadAssignmentFile(item.id, submission.file.id, submission.file.filename)}>Download submitted file</Button>}</div> : <div className="mt-3 space-y-2"><textarea rows={2} value={submissionText[item.id] || ''} onChange={e => setSubmissionText(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Write your response (optional if you attach a file)..." className="w-full rounded-lg border border-slate-300 p-3 text-sm" /><div className="flex flex-wrap items-center gap-3"><input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.txt" onChange={e => setSubmissionFiles(previous => ({ ...previous, [item.id]: e.target.files?.[0] || null }))} className="max-w-full text-sm" /><span className="text-xs text-slate-500">{submissionFiles[item.id]?.name || 'PDF, Office, image or TXT · max 10 MB'}</span><Button size="sm" onClick={() => void submitAssignment(item.id)} disabled={saving || (!(submissionText[item.id] || '').trim() && !submissionFiles[item.id])}>Submit</Button></div></div>)}
+          </div>
+        })}</div></CardContent></Card>}
 
-        {selectedAssignment && facultyMode && <Card><CardContent className="p-5"><h2 className="font-semibold">Student submissions ({submissions.length})</h2><div className="mt-4 space-y-4">{submissions.map(item => <div key={item.id} className="border-b border-slate-100 pb-3"><p className="font-medium">{item.student_name} · {item.registration_number}</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.content}</p><p className="mt-1 text-xs text-slate-500">{item.status} · {item.marks_obtained ?? 'Not graded'}</p><div className="mt-2 flex gap-2"><input type="number" min="0" value={gradeInputs[item.id] || ''} onChange={e => setGradeInputs(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Marks" className="h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm" /><Button size="sm" onClick={() => void gradeSubmission(item.id)} disabled={saving}>Grade</Button></div></div>)}</div></CardContent></Card>}
+        {selectedAssignment && facultyMode && <Card><CardContent className="p-5"><h2 className="font-semibold">Student submissions ({submissions.length})</h2><div className="mt-4 space-y-4">{submissions.map(item => <div key={item.id} className="border-b border-slate-100 pb-3"><p className="font-medium">{item.student_name} · {item.registration_number}</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.content}</p>{item.file && <Button size="sm" variant="outline" className="mt-2" onClick={() => void downloadAssignmentFile(selectedAssignment, item.file.id, item.file.filename)}>Download attachment · {item.file.filename}</Button>}<p className="mt-1 text-xs text-slate-500">{item.status} · {item.marks_obtained ?? 'Not graded'}</p><div className="mt-2 flex gap-2"><input type="number" min="0" value={gradeInputs[item.id] || ''} onChange={e => setGradeInputs(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Marks" className="h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm" /><Button size="sm" onClick={() => void gradeSubmission(item.id)} disabled={saving}>Grade</Button></div></div>)}</div></CardContent></Card>}
 
         {parentMode && linkedStudents.length === 0 && <Card><CardContent className="p-5"><h2 className="font-semibold">Linked student GPA</h2><p className="mt-2 text-sm text-slate-600">No institution-verified student link is available for this parent account.</p></CardContent></Card>}
         {parentMode && linkedStudents.length > 0 && <Card><CardContent className="p-5"><label className="block text-sm font-medium">Student<select value={selectedLinkedStudent} onChange={async e => { const id = e.target.value; setSelectedLinkedStudent(id); setError(''); try { setGpa(await api.getStudentGpa(id)) } catch (err: any) { setError(err?.response?.data?.detail || 'Unable to load linked student GPA.') } }} className="mt-1 h-10 w-full max-w-xl rounded-lg border border-slate-300 bg-white px-3">{linkedStudents.map(item => <option key={item.student_profile_id} value={item.student_profile_id}>{item.student_name} · {item.registration_number}</option>)}</select></label></CardContent></Card>}
