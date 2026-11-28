@@ -74,7 +74,7 @@ def student_risk_report(
     if not roles.intersection(STUDENT_REPORT_ROLES):
         raise HTTPException(status_code=403, detail="This role cannot read student-support analytics")
 
-    query = _student_query(principal, db)
+    query = _student_query(principal)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     profiles = db.scalars(
         query.order_by(StudentProfile.registration_number)
