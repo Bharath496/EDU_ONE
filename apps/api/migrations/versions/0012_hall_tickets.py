@@ -19,6 +19,7 @@ def upgrade() -> None:
         sa.Column("updated_by", sa.String(36), sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("institution_id", name="uq_exam_eligibility_policy_institution"),
+        sa.CheckConstraint("attendance_threshold_percent IS NULL OR (attendance_threshold_percent >= 0 AND attendance_threshold_percent <= 100)", name="ck_exam_attendance_threshold"),
     )
     op.create_table(
         "hall_tickets",
