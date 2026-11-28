@@ -456,9 +456,9 @@ def list_assignment_submissions(
 @assignment_router.post("/{assignment_id}/files", status_code=status.HTTP_201_CREATED)
 async def upload_assignment_file(
     assignment_id: str,
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
     file: UploadFile = File(...),
-    principal: Annotated[AuthPrincipal, Depends(get_current_principal)] = None,
-    db: Annotated[Session, Depends(get_db)] = None,
 ) -> dict:
     if "Student" not in principal.roles:
         raise HTTPException(status_code=403, detail="Only students can upload assignment files")
