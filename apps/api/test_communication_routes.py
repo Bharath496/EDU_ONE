@@ -19,7 +19,8 @@ def communication_client(monkeypatch: pytest.MonkeyPatch):
     Base.metadata.create_all(engine)
     with Session(engine) as db:
         college = Institution(name="Communication College", code="COMM01")
-        db.add(college)
+        other_college = Institution(name="Other Communication College", code="COMM02")
+        db.add_all([college, other_college])
         db.flush()
 
         def add_user(email: str, role: str) -> User:
@@ -35,11 +36,13 @@ def communication_client(monkeypatch: pytest.MonkeyPatch):
         other_student = add_user("other-student@comm.edu", "Student")
         parent = add_user("parent@comm.edu", "Parent")
         support = add_user("support@comm.edu", "Support Staff")
+        other_admin = add_user("admin@other-comm.edu", "College Admin")
+        other_admin.institution_id = other_college.id
         profile = StudentProfile(institution_id=college.id, user_id=student.id, registration_number="C001")
         other_profile = StudentProfile(institution_id=college.id, user_id=other_student.id, registration_number="C002")
         db.add_all([profile, other_profile])
         db.commit()
-        ids = {"college": college.id, "admin": admin.id, "student": student.id, "other_student": other_student.id, "parent": parent.id, "support": support.id, "profile": profile.id, "other_profile": other_profile.id}
+        ids = {"college": college.id, "other_college": other_college.id, "admin": admin.id, "other_admin": other_admin.id, "student": student.id, "other_student": other_student.id, "parent": parent.id, "support": support.id, "profile": profile.id, "other_profile": other_profile.id}
 
     def override_get_db():
         with Session(engine) as session:
@@ -134,3 +137,30 @@ def test_parent_does_not_see_student_only_announcement(communication_client) -> 
     parent_view = client.get("/v1/announcements", headers=headers(ids["parent"], "Parent"))
     assert parent_view.status_code == 200
     assert all(item["id"] != created.json()["id"] for item in parent_view.json())
+
+
+def test_announcement_and_ticket_data_are_isolated_between_institutions(communication_client) -> None:
+    client, ids, headers = communication_client
+    ticket = client.post("/v1/support/tickets", headers=headers(ids["student"], "Student"), json={
+        "student_profile_id": ids["profile"], "category": "Academic",
+        "subject": "Tenant-private ticket", "description": "This record belongs to Communication College.",
+    })
+    assert ticket.status_code == 201
+    announcement = client.post("/v1/announcements", headers=headers(ids["admin"], "College Admin"), json={
+        "title": "Tenant-private notice", "body": "This notice belongs to Communication College.",
+        "category": "general",
+    })
+    assert announcement.status_code == 201
+
+    other_token = create_access_token(
+        user_id=ids["other_admin"],
+        institution_id=ids["other_college"],
+        roles=["College Admin"],
+    )
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+    assert client.get("/v1/announcements", headers=other_headers).json() == []
+    assert client.get(f"/v1/support/tickets/{ticket.json()['id']}", headers=other_headers).status_code == 404
+    assert client.post(
+        f"/v1/announcements/{announcement.json()['id']}/read",
+        headers=other_headers,
+    ).status_code == 404
