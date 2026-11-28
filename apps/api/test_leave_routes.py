@@ -89,6 +89,9 @@ def test_parent_can_submit_only_for_verified_linked_student(leave_client) -> Non
     })
     assert created.status_code == 201
     assert created.json()["student_profile_id"] == ids["profile"]
+    linked = client.get("/v1/parent-links/me", headers=parent_headers)
+    assert linked.status_code == 200
+    assert linked.json()[0]["student_profile_id"] == ids["profile"]
     assert len(client.get("/v1/leaves", headers=parent_headers).json()) == 1
 
 
