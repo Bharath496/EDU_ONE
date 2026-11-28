@@ -92,3 +92,12 @@ The second command is destructive. Do not use it if you need to preserve local t
 ## Deployment boundary
 
 The Docker stack is a local development baseline, not a production deployment recipe. A production environment still needs managed PostgreSQL with tested backups, HTTPS, strong secret management, same-site frontend/API cookie deployment, rate limiting, monitoring, security review, privacy/retention policy, secure file storage, and payment-provider reconciliation. GitHub Pages is a static frontend host and does not host FastAPI or PostgreSQL. Do not enable `EDUONE_DEMO_MODE` on a public API.
+
+
+## Private assignment uploads
+
+The API stores assignment attachments outside the web application's public directory. In Docker Compose, the files are stored in the separate `eduone-private-uploads` named volume mounted at `/app/private_uploads`. For direct local API runs, set `EDUONE_PRIVATE_STORAGE_DIR` (the example template defaults to `./private_uploads`).
+
+The API enforces a 10 MB limit, checks supported extensions against file signatures, validates Office document ZIP contents without extracting them, and serves downloads only after authorization. Do not copy the private volume into a public web directory or commit its contents.
+
+Back up the private upload volume separately from PostgreSQL. `docker compose down -v` removes named volumes and therefore deletes both the development database and uploaded files. The local volume is a development storage adapter, not a substitute for production object storage, malware scanning, retention controls or tested disaster recovery.
