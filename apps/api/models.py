@@ -694,3 +694,27 @@ class AssignmentFile(Base):
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class StaffProfile(Base):
+    __tablename__ = "staff_profiles"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "user_id", name="uq_staff_profile_user"),
+        UniqueConstraint("institution_id", "employee_code", name="uq_staff_profile_employee_code"),
+        ForeignKeyConstraint(["institution_id", "department_id"], ["departments.institution_id", "departments.id"], ondelete="RESTRICT", name="fk_staff_profile_tenant_department"),
+        CheckConstraint("employment_type IN ('full_time', 'part_time', 'contract', 'intern', 'temporary')", name="ck_staff_profile_employment_type"),
+        CheckConstraint("status IN ('active', 'inactive', 'on_leave')", name="ck_staff_profile_status"),
+        Index("ix_staff_profiles_tenant_department", "institution_id", "department_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    employee_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    department_id: Mapped[str | None] = mapped_column(String(36))
+    designation: Mapped[str] = mapped_column(String(100), nullable=False)
+    employment_type: Mapped[str] = mapped_column(String(20), nullable=False, default="full_time")
+    joining_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)

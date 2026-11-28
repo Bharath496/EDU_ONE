@@ -31,6 +31,7 @@ from leave_routes import router as leave_router
 from structure_routes import router as structure_router
 from grading_routes import policy_router as grading_policy_router, gpa_router
 from hall_ticket_routes import router as hall_ticket_router
+from hr_routes import router as hr_router
 
 
 app = FastAPI(
@@ -112,6 +113,7 @@ app.include_router(structure_router)
 app.include_router(grading_policy_router)
 app.include_router(gpa_router)
 app.include_router(hall_ticket_router)
+app.include_router(hr_router)
 
 
 Role = Literal["Super Admin", "College Admin", "Faculty", "Student", "Parent", "Staff"]
