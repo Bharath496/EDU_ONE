@@ -41,7 +41,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     }),
     "Vice Principal": frozenset({
         "students.read", "faculty.read", "academics.read", "attendance.read",
-        "exams.read", "marks.read", "fees.read", "reports.read", "notices.publish", "support.manage",
+        "exams.read", "marks.read", "fees.read", "reports.read", "notices.publish", "support.manage", "leave.read.all", "leave.review",
     }),
     "HOD": frozenset({
         "students.read", "faculty.read", "academics.read", "attendance.read",
@@ -71,6 +71,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Hostel Warden": frozenset({"hostel.manage", "students.read"}),
     "Transport Coordinator": frozenset({"transport.manage", "students.read"}),
     "Support Staff": frozenset({"support.manage", "students.read"}),
+    "Staff": frozenset({"leave.create", "leave.read.own"}),
     "Student": frozenset({
         "students.read", "academics.read", "attendance.read", "exams.read",
         "marks.read", "assignments.read", "fees.read", "library.read", "support.create", "placements.read", "placements.apply", "leave.create", "leave.read.own", "leave.create", "leave.read.own",
