@@ -7,8 +7,8 @@ This matrix describes the current institutional API permission model. The server
 | Super Admin | Platform-only. No automatic access to a college's records. | Platform/institution administration permissions are reserved for future platform-level routes. |
 | College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports, audit access and institution-wide leave review. |
 | Principal / Vice Principal | Institution-wide read access for permitted academic and operational areas. | Read student/faculty/academic/attendance/exam/marks/fee records, reports, publish notices, manage support and review leave requests. No general finance verification grant. |
-| HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports, notices and their own leave requests. |
-| Class Advisor | Class-scoped through an explicit class assignment. | Read assigned-class students and academics, manage attendance, view marks/assignments/exams and publish notices and submit their own leave requests. |
+| HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports, notices, their own leave requests and review student leave requests only within their assigned department. |
+| Class Advisor | Class-scoped through an explicit class assignment. | Read assigned-class students and academics, manage attendance, view marks/assignments/exams and publish notices, submit their own leave requests and review student leave requests only within their assigned class. |
 | Faculty | Course-scoped through explicit course assignments. | Read students enrolled in assigned courses; read/write attendance and marks; manage assignments; read exams and library; submit their own leave requests. |
 | Exam Cell | Institution-scoped for exam operations. | Read student records, manage exams, enter/publish marks and read reports. |
 | Accounts | Institution-scoped finance access. | Read student billing identities, manage invoices, view pending payment requests, verify/reject payments and read finance reports. |
@@ -18,7 +18,8 @@ This matrix describes the current institutional API permission model. The server
 | Admissions | Institution-scoped admissions access. | Create student profiles and read student records/reports and submit their own leave requests. |
 | Hostel Warden / Transport Coordinator | Service-specific permissions; broad student-directory access is not enabled. | Submit own leave requests. Hostel or transport operations are role grants, but dedicated assignment-scoped student lookup workflows remain to be completed. |
 | Support Staff | Support-ticket access only; no general student-directory access. | Manage institutional support tickets and their message threads; submit own leave requests; authorized roles can assign tickets to Support Staff. |
-| Student | Own-record scope. | Read own profile, courses, attendance, published results, assignments, fees, library loans, announcements and placements; create own support tickets and placement applications. |
+| Staff | Self-service leave scope. | Submit and view own leave requests. |
+| Student | Own-record scope. | Read own profile, courses, attendance, published results, assignments, fees, library loans, announcements and placements; create own leave requests, support tickets and placement applications. |
 | Parent | Verified linked-student scope. | Read only student records explicitly linked and verified by the institution; create support tickets and leave requests for verified linked students. |
 
 ## Scope rules
@@ -28,14 +29,15 @@ This matrix describes the current institutional API permission model. The server
 - Students can only access records linked to their own user account.
 - Parents can only access student profiles with a verified parent/student link.
 - Faculty access to student profiles requires an active course enrolment and a matching course assignment.
-- HOD and Class Advisor access requires matching department/class scope.
+- HOD access requires a valid department grant; Class Advisor access requires an explicit managed class assignment.
+- HOD leave review is limited to student profiles in the assigned department; Class Advisor leave review is limited to the assigned class. HR, College Admin, Principal and Vice Principal have institution-level review access.
 - A Super Admin does not become a College Admin merely by being a platform administrator.
 - Unsupported or unassigned scopes fail closed.
 
 ## Known limitations
 
 - Job designation (for example Assistant Professor, Associate Professor, mentor, or coordinator) is not yet a separate first-class field from role grants.
-- Formal Department, Programme, Class, Section and Subject entities and their full administration screens are incomplete; some scope identifiers are currently stored as IDs/strings.
+- Department, Programme and Class/Section entities and administration screens are implemented. Subject mapping, edit/archive lifecycle, and migration of every legacy free-text scope field remain incomplete.
 - Hostel and transport student access needs explicit allocation models before any student lookup is granted.
 - Support ticket assignment filters and full staff workload management need further hardening. HOD/Class Advisor leave review is not yet scoped to their department/class assignments.
 - Platform Super Admin institution lifecycle routes and cross-tenant audit reporting are not implemented.
