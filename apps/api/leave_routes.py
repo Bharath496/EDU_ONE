@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from auth_routes import AuthPrincipal, get_current_principal
-from authorization import AuthorizationError, authorize
+from authorization import AuthorizationError, ROLE_PERMISSIONS, authorize
 from database import get_db
 from models import AuditEvent, LeaveRequest, ParentStudentLink, StudentProfile
 
@@ -45,8 +45,7 @@ def _manager(principal: AuthPrincipal) -> bool:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_leave_request(payload: LeaveCreatePayload, principal: Annotated[AuthPrincipal, Depends(get_current_principal)], db: Annotated[Session, Depends(get_db)]) -> dict:
-    allowed = {"Student", "Parent", "Faculty", "HOD", "Class Advisor", "HR", "Accounts", "Librarian", "Placement Officer", "Admissions", "Hostel Warden", "Transport Coordinator", "Support Staff", "Staff", "Principal", "Vice Principal", "College Admin"}
-    if not set(principal.roles).intersection(allowed):
+    if not any("leave.create" in ROLE_PERMISSIONS.get(role, frozenset()) for role in principal.roles):
         raise HTTPException(status_code=403, detail="This account cannot submit leave requests")
     student_profile_id = None
     if "Student" in principal.roles:
@@ -75,6 +74,8 @@ def create_leave_request(payload: LeaveCreatePayload, principal: Annotated[AuthP
 @router.get("")
 def list_leave_requests(principal: Annotated[AuthPrincipal, Depends(get_current_principal)], db: Annotated[Session, Depends(get_db)]) -> list[dict]:
     query = select(LeaveRequest).where(LeaveRequest.institution_id == principal.institution.id)
+    if not _manager(principal) and not any("leave.read.own" in ROLE_PERMISSIONS.get(role, frozenset()) for role in principal.roles):
+        raise HTTPException(status_code=403, detail="You cannot view leave requests")
     if _manager(principal):
         pass
     elif "Parent" in principal.roles:
