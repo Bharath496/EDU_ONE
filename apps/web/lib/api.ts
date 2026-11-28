@@ -618,6 +618,31 @@ class ApiClient {
     return response.data
   }
 
+  async getAcademicDepartments() {
+    const response = await this.client.get('/v1/structure/departments')
+    return response.data
+  }
+  async createAcademicDepartment(payload: { code: string; name: string }) {
+    const response = await this.client.post('/v1/structure/departments', payload)
+    return response.data
+  }
+  async getAcademicProgrammes(params?: { department_id?: string }) {
+    const response = await this.client.get('/v1/structure/programmes', { params })
+    return response.data
+  }
+  async createAcademicProgramme(payload: { department_id: string; code: string; name: string; award_level: string; duration_semesters: number }) {
+    const response = await this.client.post('/v1/structure/programmes', payload)
+    return response.data
+  }
+  async getAcademicClasses(params?: { department_id?: string; semester?: number }) {
+    const response = await this.client.get('/v1/structure/classes', { params })
+    return response.data
+  }
+  async createAcademicClass(payload: { department_id: string; programme_id?: string; code: string; name: string; academic_year: string; semester: number; section?: string; advisor_user_id?: string }) {
+    const response = await this.client.post('/v1/structure/classes', payload)
+    return response.data
+  }
+
 }
 
 export const api = new ApiClient()
