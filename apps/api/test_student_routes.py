@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from database import get_db
 from main import app
-from models import AcademicCourse, Base, CourseEnrollment, Institution, ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole
+from models import AcademicClass, AcademicCourse, Base, CourseEnrollment, Department, Institution, ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole
 from security import create_access_token, hash_password
 
 
@@ -26,6 +26,16 @@ def student_client(monkeypatch: pytest.MonkeyPatch):
         other_college = Institution(name="Other College", code="OTHER01")
         db.add_all([college, other_college])
         db.flush()
+        department_aiml = Department(institution_id=college.id, code="AIML", name="Artificial Intelligence and ML")
+        department_cse = Department(institution_id=college.id, code="CSE", name="Computer Science")
+        department_other = Department(institution_id=other_college.id, code="OTHER", name="Other Department")
+        db.add_all([department_aiml, department_cse, department_other])
+        db.flush()
+        class_5a = AcademicClass(institution_id=college.id, department_id=department_aiml.id, code="AIML-5A", name="AIML Semester 5 A", academic_year="2026-2027", semester=5, section="A")
+        class_5b = AcademicClass(institution_id=college.id, department_id=department_cse.id, code="CSE-5B", name="CSE Semester 5 B", academic_year="2026-2027", semester=5, section="B")
+        class_1a = AcademicClass(institution_id=college.id, department_id=department_aiml.id, code="AIML-1A", name="AIML Semester 1 A", academic_year="2026-2027", semester=1, section="A")
+        db.add_all([class_5a, class_5b, class_1a])
+        db.flush()
 
         def add_user(email: str, role: str, institution_id: str | None = None) -> User:
             user = User(
@@ -39,7 +49,7 @@ def student_client(monkeypatch: pytest.MonkeyPatch):
             db.add(UserRole(
                 user_id=user.id,
                 role=role,
-                department_id="dept-aiml" if role == "HOD" else None,
+                department_id=department_aiml.id if role == "HOD" else None,
             ))
             db.flush()
             return user
@@ -57,27 +67,27 @@ def student_client(monkeypatch: pytest.MonkeyPatch):
 
         profile1 = StudentProfile(
             institution_id=college.id, user_id=student1.id,
-            registration_number="REG001", department_id="dept-aiml",
-            programme="BSc AIML", semester=5, class_id="class-5a",
+            registration_number="REG001", department_id=department_aiml.id,
+            programme="BSc AIML", semester=5, class_id=class_5a.id,
         )
         profile2 = StudentProfile(
             institution_id=college.id, user_id=student2.id,
-            registration_number="REG002", department_id="dept-cse",
-            programme="BSc CSE", semester=5, class_id="class-5b",
+            registration_number="REG002", department_id=department_cse.id,
+            programme="BSc CSE", semester=5, class_id=class_5b.id,
         )
         other_profile = StudentProfile(
             institution_id=other_college.id, user_id=outsider.id,
-            registration_number="OTHER001", department_id="dept-other",
+            registration_number="OTHER001", department_id=department_other.id,
         )
         db.add_all([profile1, profile2, other_profile])
         db.flush()
         course1 = AcademicCourse(
             institution_id=college.id, code="AIML101", title="AIML Foundations",
-            credits=3, department_id="dept-aiml", semester=5, class_id="class-5a",
+            credits=3, department_id=department_aiml.id, semester=5, class_id=class_5a.id,
         )
         course2 = AcademicCourse(
             institution_id=college.id, code="CSE101", title="Computer Science",
-            credits=3, department_id="dept-cse", semester=5, class_id="class-5b",
+            credits=3, department_id=department_cse.id, semester=5, class_id=class_5b.id,
         )
         db.add_all([course1, course2])
         db.flush()
@@ -100,7 +110,7 @@ def student_client(monkeypatch: pytest.MonkeyPatch):
             "hod": hod.id, "faculty": faculty.id, "exam_cell": exam_cell.id,
             "placement": placement.id, "course1": course1.id,
             "profile1": profile1.id, "profile2": profile2.id,
-            "other_profile": other_profile.id,
+            "other_profile": other_profile.id, "department_aiml": department_aiml.id, "class_1a": class_1a.id,
         }
 
     def override_get_db():
@@ -152,10 +162,10 @@ def test_admin_can_create_update_and_deactivate_student_profile(student_client) 
     created = client.post("/v1/students", headers=admin_headers, json={
         "user_id": ids["student3"],
         "registration_number": " reg003 ",
-        "department_id": "dept-aiml",
+        "department_id": ids["department_aiml"],
         "programme": "BSc AIML",
         "semester": 1,
-        "class_id": "class-1a",
+        "class_id": ids["class_1a"],
     })
     assert created.status_code == 201
     profile_id = created.json()["id"]
