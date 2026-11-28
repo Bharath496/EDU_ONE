@@ -33,11 +33,11 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "assignments.manage", "fees.read", "fees.manage", "finance.payment.record",
         "library.read", "library.manage", "placements.manage", "hr.manage",
         "admissions.manage", "hostel.manage", "transport.manage", "reports.read",
-        "reports.finance.read", "notices.publish", "support.manage", "audit.read",
+        "reports.finance.read", "notices.publish", "support.manage", "audit.read", "leave.read.all", "leave.review",
     }),
     "Principal": frozenset({
         "students.read", "faculty.read", "academics.read", "attendance.read",
-        "exams.read", "marks.read", "fees.read", "reports.read", "notices.publish", "support.manage",
+        "exams.read", "marks.read", "fees.read", "reports.read", "notices.publish", "support.manage", "leave.read.all", "leave.review",
     }),
     "Vice Principal": frozenset({
         "students.read", "faculty.read", "academics.read", "attendance.read",
@@ -55,7 +55,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "Faculty": frozenset({
         "academics.read", "students.read", "attendance.read", "attendance.write",
         "exams.read", "marks.read", "marks.write", "assignments.read",
-        "assignments.manage", "library.read",
+        "assignments.manage", "library.read", "leave.create", "leave.read.own",
     }),
     "Exam Cell": frozenset({
         "exams.read", "exams.manage", "marks.read", "marks.write", "marks.publish",
@@ -66,18 +66,18 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     }),
     "Librarian": frozenset({"library.read", "library.manage", "students.read"}),
     "Placement Officer": frozenset({"placements.read", "placements.manage", "students.read", "reports.read"}),
-    "HR": frozenset({"hr.manage", "faculty.read", "reports.read"}),
+    "HR": frozenset({"hr.manage", "faculty.read", "reports.read", "leave.create", "leave.read.own", "leave.read.all", "leave.review"}),
     "Admissions": frozenset({"admissions.manage", "students.read", "reports.read"}),
     "Hostel Warden": frozenset({"hostel.manage", "students.read"}),
     "Transport Coordinator": frozenset({"transport.manage", "students.read"}),
     "Support Staff": frozenset({"support.manage", "students.read"}),
     "Student": frozenset({
         "students.read", "academics.read", "attendance.read", "exams.read",
-        "marks.read", "assignments.read", "fees.read", "library.read", "support.create", "placements.read", "placements.apply",
+        "marks.read", "assignments.read", "fees.read", "library.read", "support.create", "placements.read", "placements.apply", "leave.create", "leave.read.own", "leave.create", "leave.read.own",
     }),
     "Parent": frozenset({
         "students.read", "academics.read", "attendance.read", "marks.read",
-        "fees.read", "exams.read", "support.create",
+        "fees.read", "exams.read", "support.create", "leave.create", "leave.read.own",
     }),
 }
 
