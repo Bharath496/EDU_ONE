@@ -260,3 +260,32 @@ def list_parent_links(
         "student_profile_id": link.student_profile_id,
         "relationship": link.relationship_label, "is_verified": link.is_verified,
     } for link in db.scalars(query).all()]
+
+@router.get("/parent-links/me")
+def list_my_parent_students(
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[dict]:
+    if "Parent" not in principal.roles:
+        raise HTTPException(status_code=403, detail="This endpoint is available to parent accounts")
+    rows = db.execute(
+        select(ParentStudentLink, StudentProfile, User)
+        .join(StudentProfile, StudentProfile.id == ParentStudentLink.student_profile_id)
+        .join(User, User.id == StudentProfile.user_id)
+        .where(
+            ParentStudentLink.institution_id == principal.institution.id,
+            ParentStudentLink.parent_user_id == principal.user.id,
+            ParentStudentLink.is_verified.is_(True),
+            StudentProfile.institution_id == principal.institution.id,
+            StudentProfile.is_active.is_(True),
+        )
+        .order_by(StudentProfile.registration_number)
+    ).all()
+    return [{
+        "student_profile_id": profile.id,
+        "registration_number": profile.registration_number,
+        "student_name": student.full_name,
+        "programme": profile.programme,
+        "semester": profile.semester,
+        "relationship": link.relationship_label,
+    } for link, profile, student in rows]
