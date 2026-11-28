@@ -214,6 +214,18 @@ export default function InstitutionalAcademicsPage() {
 
         {selectedAssignment && facultyMode && <Card><CardContent className="p-5"><h2 className="font-semibold">Student submissions ({submissions.length})</h2><div className="mt-4 space-y-4">{submissions.map(item => <div key={item.id} className="border-b border-slate-100 pb-3"><p className="font-medium">{item.student_name} · {item.registration_number}</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.content}</p><p className="mt-1 text-xs text-slate-500">{item.status} · {item.marks_obtained ?? 'Not graded'}</p><div className="mt-2 flex gap-2"><input type="number" min="0" value={gradeInputs[item.id] || ''} onChange={e => setGradeInputs(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Marks" className="h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm" /><Button size="sm" onClick={() => void gradeSubmission(item.id)} disabled={saving}>Grade</Button></div></div>)}</div></CardContent></Card>}
 
+        {studentMode && gpa && <Card><CardContent className="p-5">
+          <h2 className="font-semibold">GPA and CGPA</h2>
+          {!gpa.configured ? <p className="mt-3 text-sm text-slate-600">{gpa.message}</p> : <>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm text-slate-500">CGPA</p><p className="mt-1 text-3xl font-bold text-slate-950">{gpa.cgpa ?? 'Pending'}</p></div>
+              <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm text-slate-500">Grading policy</p><p className="mt-1 font-semibold text-slate-950">{gpa.policy_name}</p><p className="mt-1 text-xs text-slate-500">{gpa.complete ? 'All enrolled course weights published' : 'Provisional — assessments still pending'}</p></div>
+            </div>
+            <div className="mt-4 space-y-2">{gpa.semesters.map((item: any) => <div key={item.semester} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"><span>Semester {item.semester} · {item.credits} credits</span><strong>{item.sgpa ?? 'Pending'}</strong></div>)}</div>
+            {gpa.message && <p className="mt-3 text-sm text-amber-700">{gpa.message}</p>}
+          </>}
+        </CardContent></Card>}
+
         {results.length > 0 && <Card><CardContent className="p-5"><h2 className="font-semibold">Published results</h2><div className="mt-4 space-y-2">{results.map(item => <div key={item.id} className="flex justify-between text-sm"><span>{item.exam_title}</span><span>{item.marks_obtained}/{item.max_marks} · {item.grade || '—'}</span></div>)}</div></CardContent></Card>}
       </div>
     </main>
