@@ -625,6 +625,7 @@ class ExamEligibilityPolicy(Base):
     __tablename__ = "exam_eligibility_policies"
     __table_args__ = (
         UniqueConstraint("institution_id", name="uq_exam_eligibility_policy_institution"),
+        CheckConstraint("attendance_threshold_percent IS NULL OR (attendance_threshold_percent >= 0 AND attendance_threshold_percent <= 100)", name="ck_exam_attendance_threshold"),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
