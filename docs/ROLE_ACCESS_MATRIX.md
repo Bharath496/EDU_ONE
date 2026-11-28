@@ -5,12 +5,12 @@ This matrix describes the current institutional API permission model. The server
 | Role | Current access model | Main capabilities |
 |---|---|---|
 | Super Admin | Platform-only. No automatic access to a college's records. | Platform/institution administration permissions are reserved for future platform-level routes. |
-| College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports, audit access and institution-wide leave review. |
+| College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports, audit access, institution-wide leave review and grading-policy configuration. |
 | Principal / Vice Principal | Institution-wide read access for permitted academic and operational areas. | Read student/faculty/academic/attendance/exam/marks/fee records, reports, publish notices, manage support and review leave requests. No general finance verification grant. |
 | HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports, notices, their own leave requests and review student leave requests only within their assigned department. |
 | Class Advisor | Class-scoped through an explicit class assignment. | Read assigned-class students and academics, manage attendance, view marks/assignments/exams and publish notices, submit their own leave requests and review student leave requests only within their assigned class. |
 | Faculty | Course-scoped through explicit course assignments. | Read students enrolled in assigned courses; read/write attendance and marks; manage assignments; read exams and library; submit their own leave requests. |
-| Exam Cell | Institution-scoped for exam operations. | Read student records, manage exams, enter/publish marks and read reports. |
+| Exam Cell | Institution-scoped for exam operations. | Read student records, manage weighted exams, enter/publish marks and read reports. |
 | Accounts | Institution-scoped finance access. | Read student billing identities, manage invoices, view pending payment requests, verify/reject payments and read finance reports. |
 | Librarian | Institution-scoped library operations. | Read student directory for circulation, manage books and issue/return loans. |
 | Placement Officer | Institution-scoped placement access. | Read student profiles, manage opportunities and application outcomes, and read reports. |
@@ -31,6 +31,7 @@ This matrix describes the current institutional API permission model. The server
 - Faculty access to student profiles requires an active course enrolment and a matching course assignment.
 - HOD access requires a valid department grant; Class Advisor access requires an explicit managed class assignment.
 - HOD leave review is limited to student profiles in the assigned department; Class Advisor leave review is limited to the assigned class. HR, College Admin, Principal and Vice Principal have institution-level review access.
+- GPA/CGPA uses only the institution's saved grading bands and published exam results. A course is complete only when its published exam weights total 100%; incomplete courses keep the relevant GPA provisional.
 - A Super Admin does not become a College Admin merely by being a platform administrator.
 - Unsupported or unassigned scopes fail closed.
 
@@ -38,6 +39,7 @@ This matrix describes the current institutional API permission model. The server
 
 - Job designation (for example Assistant Professor, Associate Professor, mentor, or coordinator) is not yet a separate first-class field from role grants.
 - Department, Programme and Class/Section entities and administration screens are implemented. Subject mapping, edit/archive lifecycle, and migration of every legacy free-text scope field remain incomplete.
+- GPA currently covers active enrolments and published weighted assessments. Repeat/backlog attempts, exemptions, transfer credits and academic-year-specific recalculation policies still need institution-approved rules.
 - Hostel and transport student access needs explicit allocation models before any student lookup is granted.
 - Support ticket assignment filters and full staff workload management need further hardening. HOD/Class Advisor leave review is not yet scoped to their department/class assignments.
 - Platform Super Admin institution lifecycle routes and cross-tenant audit reporting are not implemented.
