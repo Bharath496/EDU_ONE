@@ -14,6 +14,7 @@ export default function InstitutionalAcademicsPage() {
   const { user, token, isAuthenticated, isLoading } = useAuthStore()
   const role = user?.role || ''
   const studentMode = role === 'Student'
+  const parentMode = role === 'Parent'
   const facultyMode = role === 'Faculty'
   const examAuthority = ['Exam Cell', 'College Admin'].includes(role)
   const [courses, setCourses] = useState<any[]>([])
@@ -21,6 +22,8 @@ export default function InstitutionalAcademicsPage() {
   const [assignments, setAssignments] = useState<any[]>([])
   const [results, setResults] = useState<any[]>([])
   const [gpa, setGpa] = useState<any>(null)
+  const [linkedStudents, setLinkedStudents] = useState<any[]>([])
+  const [selectedLinkedStudent, setSelectedLinkedStudent] = useState('')
   const [students, setStudents] = useState<any[]>([])
   const [submissions, setSubmissions] = useState<any[]>([])
   const [selectedCourse, setSelectedCourse] = useState('')
@@ -56,6 +59,12 @@ export default function InstitutionalAcademicsPage() {
         setAssignments(Array.isArray(assignmentRows) ? assignmentRows : [])
         setResults(Array.isArray(resultRows) ? resultRows : [])
         setGpa(gpaRow)
+      } else if (parentMode) {
+        const linked = await api.getMyLinkedStudents()
+        setLinkedStudents(linked)
+        const selected = linked.find((item: any) => item.student_profile_id === selectedLinkedStudent) || linked[0]
+        setSelectedLinkedStudent(selected?.student_profile_id || '')
+        setGpa(selected ? await api.getStudentGpa(selected.student_profile_id) : null)
       } else {
         const [courseRows, examRows, assignmentRows] = await Promise.all([
           api.getInstitutionalCourses(), api.getInstitutionalExams(), api.getInstitutionalAssignments(),
@@ -67,12 +76,12 @@ export default function InstitutionalAcademicsPage() {
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Unable to load academic records.')
     } finally { setLoading(false) }
-  }, [studentMode])
+  }, [studentMode, parentMode, selectedLinkedStudent])
 
   useEffect(() => {
     if (isLoading) return
     if (!isAuthenticated || !user || token === 'demo-session') { router.replace('/'); return }
-    if (!['Student', 'Faculty', 'Exam Cell', 'College Admin', 'HOD', 'Class Advisor'].includes(role)) { router.replace('/institutional'); return }
+    if (!['Student', 'Parent', 'Faculty', 'Exam Cell', 'College Admin', 'HOD', 'Class Advisor'].includes(role)) { router.replace('/institutional'); return }
     void load()
   }, [isAuthenticated, isLoading, load, role, router, token, user])
 
@@ -182,7 +191,7 @@ export default function InstitutionalAcademicsPage() {
         {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</div>}
         {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{success}</div>}
 
-        {!studentMode && <Card><CardContent className="grid gap-4 p-5 sm:grid-cols-2">
+        {!studentMode && !parentMode && <Card><CardContent className="grid gap-4 p-5 sm:grid-cols-2">
           <label className="text-sm">Course<select value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Choose course</option>{courses.map(course => <option key={course.id} value={course.id}>{course.code} — {course.title}</option>)}</select></label>
           <div className="text-sm text-slate-500 sm:self-end">{courses.length} courses visible under your role scope</div>
         </CardContent></Card>}
@@ -214,7 +223,8 @@ export default function InstitutionalAcademicsPage() {
 
         {selectedAssignment && facultyMode && <Card><CardContent className="p-5"><h2 className="font-semibold">Student submissions ({submissions.length})</h2><div className="mt-4 space-y-4">{submissions.map(item => <div key={item.id} className="border-b border-slate-100 pb-3"><p className="font-medium">{item.student_name} · {item.registration_number}</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{item.content}</p><p className="mt-1 text-xs text-slate-500">{item.status} · {item.marks_obtained ?? 'Not graded'}</p><div className="mt-2 flex gap-2"><input type="number" min="0" value={gradeInputs[item.id] || ''} onChange={e => setGradeInputs(previous => ({ ...previous, [item.id]: e.target.value }))} placeholder="Marks" className="h-9 w-28 rounded-lg border border-slate-300 px-3 text-sm" /><Button size="sm" onClick={() => void gradeSubmission(item.id)} disabled={saving}>Grade</Button></div></div>)}</div></CardContent></Card>}
 
-        {studentMode && gpa && <Card><CardContent className="p-5">
+        {parentMode && linkedStudents.length > 0 && <Card><CardContent className="p-5"><label className="block text-sm font-medium">Student<select value={selectedLinkedStudent} onChange={async e => { const id = e.target.value; setSelectedLinkedStudent(id); setError(''); try { setGpa(await api.getStudentGpa(id)) } catch (err: any) { setError(err?.response?.data?.detail || 'Unable to load linked student GPA.') } }} className="mt-1 h-10 w-full max-w-xl rounded-lg border border-slate-300 bg-white px-3">{linkedStudents.map(item => <option key={item.student_profile_id} value={item.student_profile_id}>{item.student_name} · {item.registration_number}</option>)}</select></label></CardContent></Card>}
+        {(studentMode || parentMode) && gpa && <Card><CardContent className="p-5">
           <h2 className="font-semibold">GPA and CGPA</h2>
           {!gpa.configured ? <p className="mt-3 text-sm text-slate-600">{gpa.message}</p> : <>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
