@@ -32,11 +32,14 @@ def communication_client(monkeypatch: pytest.MonkeyPatch):
 
         admin = add_user("admin@comm.edu", "College Admin")
         student = add_user("student@comm.edu", "Student")
+        other_student = add_user("other-student@comm.edu", "Student")
+        parent = add_user("parent@comm.edu", "Parent")
         support = add_user("support@comm.edu", "Support Staff")
         profile = StudentProfile(institution_id=college.id, user_id=student.id, registration_number="C001")
-        db.add(profile)
+        other_profile = StudentProfile(institution_id=college.id, user_id=other_student.id, registration_number="C002")
+        db.add_all([profile, other_profile])
         db.commit()
-        ids = {"college": college.id, "admin": admin.id, "student": student.id, "support": support.id, "profile": profile.id}
+        ids = {"college": college.id, "admin": admin.id, "student": student.id, "other_student": other_student.id, "parent": parent.id, "support": support.id, "profile": profile.id, "other_profile": other_profile.id}
 
     def override_get_db():
         with Session(engine) as session:
@@ -96,3 +99,38 @@ def test_student_cannot_manage_support_ticket_status(communication_client) -> No
     }).json()
     denied = client.patch(f"/v1/support/tickets/{ticket['id']}", headers=student_headers, json={"status": "closed"})
     assert denied.status_code == 403
+
+
+def test_student_cannot_read_another_students_ticket(communication_client) -> None:
+    client, ids, headers = communication_client
+    ticket = client.post("/v1/support/tickets", headers=headers(ids["student"], "Student"), json={
+        "student_profile_id": ids["profile"], "category": "Academic",
+        "subject": "Private ticket", "description": "This ticket belongs to one student only.",
+    })
+    assert ticket.status_code == 201
+    denied = client.get(
+        f"/v1/support/tickets/{ticket.json()['id']}",
+        headers=headers(ids["other_student"], "Student"),
+    )
+    assert denied.status_code == 403
+
+
+def test_parent_without_verified_link_cannot_create_ticket(communication_client) -> None:
+    client, ids, headers = communication_client
+    denied = client.post("/v1/support/tickets", headers=headers(ids["parent"], "Parent"), json={
+        "student_profile_id": ids["profile"], "category": "Academic",
+        "subject": "Unverified request", "description": "Parent link has not been verified.",
+    })
+    assert denied.status_code == 403
+
+
+def test_parent_does_not_see_student_only_announcement(communication_client) -> None:
+    client, ids, headers = communication_client
+    created = client.post("/v1/announcements", headers=headers(ids["admin"], "College Admin"), json={
+        "title": "Student-only update", "body": "Visible only to students.",
+        "category": "academic", "audience_role": "Student",
+    })
+    assert created.status_code == 201
+    parent_view = client.get("/v1/announcements", headers=headers(ids["parent"], "Parent"))
+    assert parent_view.status_code == 200
+    assert all(item["id"] != created.json()["id"] for item in parent_view.json())
