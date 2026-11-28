@@ -26,3 +26,7 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# private student uploads (never commit user files)
+private_uploads/
+**/private_uploads/
