@@ -89,6 +89,19 @@ def _department_scope(principal: AuthPrincipal) -> set[str] | None:
     return ids
 
 
+@router.get("/departments")
+def hr_departments(
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[dict]:
+    _can_manage(principal)
+    rows = db.scalars(select(Department).where(
+        Department.institution_id == principal.institution.id,
+        Department.is_active.is_(True),
+    ).order_by(Department.name)).all()
+    return [{"id": row.id, "code": row.code, "name": row.name} for row in rows]
+
+
 @router.get("/staff/candidates")
 def staff_candidates(
     principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
