@@ -111,6 +111,7 @@ export default function InstitutionalWorkspacePage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
           <div><p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Institutional workspace</p><h1 className="mt-1 text-xl font-bold text-slate-950">{user?.collegeName || 'EDU_ONE'}</h1><p className="mt-1 text-sm text-slate-500">{user?.name} · {user?.role}</p></div>
           <div className="flex items-center gap-2">
+            {["College Admin", "HR", "Principal", "Vice Principal", "Faculty", "Student", "Staff", "Support Staff"].includes(user?.role || "") && <Link href="/institutional/leaves" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Leave requests</Link>}
             {user?.role === 'College Admin' && <Link href="/institutional/users" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Manage users</Link>}
             {user?.role === 'College Admin' && <Link href="/institutional/audit" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit history</Link>}
             {['Placement Officer', 'College Admin'].includes(user?.role || '') && <Link href="/institutional/placements" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Manage placements</Link>}
