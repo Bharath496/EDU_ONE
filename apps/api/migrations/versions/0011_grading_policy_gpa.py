@@ -9,8 +9,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("exams", sa.Column("weight_percent", sa.Numeric(5, 2), nullable=False, server_default="100.00"))
-    op.create_check_constraint("ck_exam_weight_percent", "exams", "weight_percent > 0 AND weight_percent <= 100")
+    with op.batch_alter_table("exams") as batch_op:
+        batch_op.add_column(sa.Column("weight_percent", sa.Numeric(5, 2), nullable=False, server_default="100.00"))
+        batch_op.create_check_constraint("ck_exam_weight_percent", "weight_percent > 0 AND weight_percent <= 100")
     op.create_table(
         "grading_policies",
         sa.Column("id", sa.String(36), primary_key=True),
@@ -44,5 +45,6 @@ def downgrade() -> None:
     op.drop_index("ix_grading_bands_tenant_policy", table_name="grading_bands")
     op.drop_table("grading_bands")
     op.drop_table("grading_policies")
-    op.drop_constraint("ck_exam_weight_percent", "exams", type_="check")
-    op.drop_column("exams", "weight_percent")
+    with op.batch_alter_table("exams") as batch_op:
+        batch_op.drop_constraint("ck_exam_weight_percent", type_="check")
+        batch_op.drop_column("weight_percent")
