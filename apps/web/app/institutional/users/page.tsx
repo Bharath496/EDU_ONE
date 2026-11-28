@@ -15,6 +15,9 @@ export default function InstitutionalUsersPage() {
   const router = useRouter()
   const { user, token, isAuthenticated, isLoading } = useAuthStore()
   const [users, setUsers] = useState<any[]>([])
+  const [departments, setDepartments] = useState<any[]>([])
+  const [programmes, setProgrammes] = useState<any[]>([])
+  const [classes, setClasses] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -27,13 +30,18 @@ export default function InstitutionalUsersPage() {
   const [registrationNumber, setRegistrationNumber] = useState('')
   const [programme, setProgramme] = useState('')
   const [semester, setSemester] = useState('1')
+  const [classId, setClassId] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const response = await api.getInstitutionalUsers({ limit: 200 })
+      const [response, departmentRows, programmeRows, classRows] = await Promise.all([
+        api.getInstitutionalUsers({ limit: 200 }), api.getAcademicDepartments(),
+        api.getAcademicProgrammes(), api.getAcademicClasses(),
+      ])
       setUsers(response.items || [])
+      setDepartments(departmentRows); setProgrammes(programmeRows); setClasses(classRows)
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Unable to load user accounts.')
     } finally {
@@ -62,12 +70,12 @@ export default function InstitutionalUsersPage() {
         await api.createInstitutionalStudentProfile({
           user_id: created.id, registration_number: registrationNumber,
           department_id: departmentId || undefined, programme: programme || undefined,
-          semester: Number(semester),
+          semester: Number(semester), class_id: classId || undefined,
         })
       }
       setSuccess(role === 'Student' ? 'Student account and profile created.' : 'User account created.')
       setEmail(''); setFullName(''); setPassword(''); setDepartmentId('')
-      setRegistrationNumber(''); setProgramme(''); setSemester('1')
+      setRegistrationNumber(''); setProgramme(''); setSemester('1'); setClassId('')
       await load()
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Account creation failed. If the user was created but the student profile failed, check the account list before retrying.')
@@ -107,15 +115,16 @@ export default function InstitutionalUsersPage() {
             <label className="block text-sm">Email<input required type="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
             <label className="block text-sm">Initial password<input required minLength={12} type="password" value={password} onChange={e => setPassword(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /><span className="mt-1 block text-xs text-slate-500">At least 12 characters. Share it securely.</span></label>
             <label className="block text-sm">Role<select value={role} onChange={e => setRole(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{roles.map(item => <option key={item}>{item}</option>)}</select></label>
-            {(role === 'Student' || role === 'HOD') && <label className="block text-sm">Department ID<input value={departmentId} onChange={e => setDepartmentId(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>}
+            {(role === 'Student' || role === 'HOD') && <label className="block text-sm">Department<select required value={departmentId} onChange={e => { setDepartmentId(e.target.value); setProgramme(''); setClassId('') }} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Select department</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name} ({d.code})</option>)}</select></label>}
             {role === 'Student' && <>
               <label className="block text-sm">Registration number<input required value={registrationNumber} onChange={e => setRegistrationNumber(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
-              <label className="block text-sm">Programme<input value={programme} onChange={e => setProgramme(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
-              <label className="block text-sm">Semester<input required type="number" min="1" max="12" value={semester} onChange={e => setSemester(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
+              <label className="block text-sm">Programme<select value={programme} onChange={e => setProgramme(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Select programme</option>{programmes.filter(p => p.department_id === departmentId).map(p => <option key={p.id} value={p.name}>{p.name}</option>)}</select></label>
+              <label className="block text-sm">Semester<input required type="number" min="1" max="12" value={semester} onChange={e => { setSemester(e.target.value); setClassId('') }} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
+              <label className="block text-sm">Class / section<select value={classId} onChange={e => setClassId(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Not assigned yet</option>{classes.filter(item => item.department_id === departmentId && item.semester === Number(semester)).map(item => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}</select></label>
             </>}
             {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             {success && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-            <Button type="submit" disabled={saving} className="w-full">{saving ? 'Creating...' : 'Create account'}</Button>
+            <Button type="submit" disabled={saving || ((role === 'Student' || role === 'HOD') && !departmentId)} className="w-full">{saving ? 'Creating...' : 'Create account'}</Button>
           </form>
         </CardContent></Card>
         <Card><CardContent className="p-5">
