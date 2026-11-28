@@ -5,7 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, model_validator
 from sqlalchemy import and_, or_, select, delete
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,8 @@ class GradingPolicyPayload(BaseModel):
     @model_validator(mode="after")
     def validate_bands(self):
         ordered = sorted(self.bands, key=lambda band: band.min_percentage)
+        if any(band.max_percentage <= band.min_percentage for band in ordered):
+            raise ValueError("Each grade band maximum must be greater than its minimum")
         if ordered[0].min_percentage != Decimal("0") or ordered[-1].max_percentage != Decimal("100"):
             raise ValueError("Grade bands must cover the full 0–100 percentage range")
         for current, following in zip(ordered, ordered[1:]):
