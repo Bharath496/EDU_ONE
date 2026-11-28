@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, CheckCircle2, Printer, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { api } from '@/lib/api'
@@ -67,15 +67,15 @@ export default function HallTicketsPage() {
         setSelectedStudentId(selected?.student_profile_id || '')
         setStudentTickets(selected ? await api.getLinkedStudentHallTickets(selected.student_profile_id) : [])
       } else if (canManageTickets || canManagePolicy) {
+        const result = await api.getExamEligibilityPolicy()
+        setPolicyConfigured(Boolean(result.configured))
         if (canManagePolicy) {
-          const result = await api.getExamEligibilityPolicy()
-          setPolicyConfigured(Boolean(result.configured))
           setAttendanceThreshold(result.policy?.attendance_threshold_percent == null ? '' : String(result.policy.attendance_threshold_percent))
           setRequireFees(Boolean(result.policy?.require_fee_clearance))
           setExcusedCounts(result.policy?.excused_counts_as_present ?? true)
         }
         if (canManageTickets) {
-          const rows = await api.getInstitutionalExams()
+          const rows = (await api.getInstitutionalExams()).filter((item: any) => item.status === 'published')
           setExams(rows)
           const selected = rows.find((item: any) => item.id === selectedExamId) || rows[0]
           setSelectedExamId(selected?.id || '')
@@ -178,7 +178,7 @@ export default function HallTicketsPage() {
             <label className="block min-w-64 flex-1 text-sm font-medium">Published exam<select value={selectedExamId} onChange={async e => { setSelectedExamId(e.target.value); if (e.target.value) { try { await loadExamTickets(e.target.value) } catch { setError('Unable to load exam tickets.') } } }} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="">Select exam</option>{exams.map(exam => <option key={exam.id} value={exam.id}>{exam.code} · {exam.title}</option>)}</select></label>
             <Button onClick={() => void issue()} disabled={saving || !selectedExamId}><RefreshCw className="mr-2 h-4 w-4" /> Issue / recheck tickets</Button>
           </div>
-          {!policyConfigured && canManagePolicy && <p className="mt-3 text-sm text-amber-700">Save the eligibility policy before issuing tickets.</p>}
+          {!policyConfigured && <p className="mt-3 text-sm text-amber-700">Save the eligibility policy before issuing tickets.</p>}
           {summary && <div className="mt-4 grid grid-cols-3 gap-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Processed</p><p className="text-xl font-semibold">{summary.total}</p></div><div className="rounded-lg bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Issued</p><p className="text-xl font-semibold text-emerald-800">{summary.issued}</p></div><div className="rounded-lg bg-amber-50 p-3"><p className="text-xs text-amber-700">On hold</p><p className="text-xl font-semibold text-amber-800">{summary.held}</p></div></div>}
         </CardContent></Card>}
         {canManageTickets && selectedExamId && <Card><CardContent className="p-5">
@@ -193,7 +193,8 @@ export default function HallTicketsPage() {
           </div>
         </CardContent></Card>}
         {(studentMode || parentMode) && <Card><CardContent className="p-5">
-          {parentMode && <label className="mb-4 block text-sm font-medium">Linked student<select value={selectedStudentId} onChange={e => void changeParentStudent(e.target.value)} className="mt-1 h-10 w-full max-w-xl rounded-lg border border-slate-300 bg-white px-3"><option value="">Select student</option>{linkedStudents.map(item => <option key={item.student_profile_id} value={item.student_profile_id}>{item.student_name} · {item.registration_number}</option>)}</select></label>}
+<p className="mb-4 text-sm text-slate-600">{parentMode && !linkedStudents.length ? "No institution-verified student link is available for this parent account." : ""}</p>
+                    {parentMode && <label className="mb-4 block text-sm font-medium">Linked student<select value={selectedStudentId} onChange={e => void changeParentStudent(e.target.value)} className="mt-1 h-10 w-full max-w-xl rounded-lg border border-slate-300 bg-white px-3"><option value="">Select student</option>{linkedStudents.map(item => <option key={item.student_profile_id} value={item.student_profile_id}>{item.student_name} · {item.registration_number}</option>)}</select></label>}
           <h2 className="font-semibold">Your hall tickets</h2>
           <div className="mt-4 space-y-3">{studentTickets.map(ticket => <div key={ticket.id} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold">{ticket.exam_title}</p><p className="text-xs text-slate-500">{ticket.exam_code} · {ticket.exam_start ? new Date(ticket.exam_start).toLocaleString() : ''}</p><p className="mt-2 text-sm">{ticket.ticket_number}</p></div><span className={ticket.status === 'issued' ? 'rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700' : 'rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800'}>{ticket.status}</span></div>{ticket.status === 'issued' && ticket.seat && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm">Room: <strong>{ticket.seat.room}</strong> · Seat: <strong>{ticket.seat.seat_number}</strong></p>}{ticket.eligibility_details?.reasons?.length ? <p className="mt-2 text-sm text-amber-700">On hold: {ticket.eligibility_details.reasons.map(reason => reason.replaceAll('_', ' ')).join(', ')}</p> : null}</div>)}{!studentTickets.length && <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">No hall tickets are available yet.</p>}</div>
         </CardContent></Card>}
