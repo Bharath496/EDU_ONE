@@ -703,6 +703,31 @@ class ApiClient {
     return response.data
   }
 
+  async getHrDepartments() {
+    const response = await this.client.get('/v1/hr/departments')
+    return response.data
+  }
+  async getHrStaffCandidates(query?: string) {
+    const response = await this.client.get('/v1/hr/staff/candidates', { params: query ? { q: query } : {} })
+    return response.data
+  }
+  async getHrStaff() {
+    const response = await this.client.get('/v1/hr/staff')
+    return response.data
+  }
+  async createHrStaffProfile(payload: { user_id: string; employee_code: string; department_id: string | null; designation: string; employment_type: string; joining_date: string }) {
+    const response = await this.client.post('/v1/hr/staff', payload)
+    return response.data
+  }
+  async updateHrStaffProfile(profileId: string, payload: { employee_code?: string; department_id?: string | null; designation?: string; employment_type?: string; joining_date?: string; status?: string }) {
+    const response = await this.client.patch('/v1/hr/staff/' + profileId, payload)
+    return response.data
+  }
+  async getMyStaffProfile() {
+    const response = await this.client.get('/v1/hr/staff/me')
+    return response.data
+  }
+
 }
 
 export const api = new ApiClient()
