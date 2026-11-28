@@ -419,9 +419,23 @@ class ApiClient {
     const response = await this.client.post('/v1/assignments', payload)
     return response.data
   }
-  async submitInstitutionalAssignment(assignmentId: string, content: string) {
-    const response = await this.client.post(`/v1/assignments/${assignmentId}/submissions`, { content })
+  async uploadInstitutionalAssignmentFile(assignmentId: string, file: File) {
+    const body = new FormData()
+    body.append('file', file)
+    const response = await this.client.post(`/v1/assignments/${assignmentId}/files`, body)
     return response.data
+  }
+  async submitInstitutionalAssignment(assignmentId: string, content: string, fileId?: string) {
+    const response = await this.client.post(`/v1/assignments/${assignmentId}/submissions`, { content, file_id: fileId })
+    return response.data
+  }
+  async getMyAssignmentSubmissions() {
+    const response = await this.client.get('/v1/assignments/me/submissions')
+    return response.data
+  }
+  async downloadAssignmentFile(assignmentId: string, fileId: string) {
+    const response = await this.client.get(`/v1/assignments/${assignmentId}/files/${fileId}`, { responseType: 'blob' })
+    return response.data as Blob
   }
   async gradeInstitutionalSubmission(submissionId: string, marks_obtained: number, feedback?: string) {
     const response = await this.client.post(`/v1/assignments/submissions/${submissionId}/grade`, { marks_obtained, feedback })
