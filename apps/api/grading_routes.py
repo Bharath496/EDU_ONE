@@ -5,8 +5,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, model_validator, model_validator
-from sqlalchemy import and_, or_, select, delete
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from auth_routes import AuthPrincipal, get_current_principal
