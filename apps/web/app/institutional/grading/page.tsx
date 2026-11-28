@@ -37,7 +37,8 @@ export default function GradingPolicyPage() {
         is_pass: Boolean(band.is_pass),
       })))
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Unable to load the grading policy.')
+      const detail = err?.response?.data?.detail
+      setError(typeof detail === 'string' ? detail : 'Unable to load the grading policy.')
     } finally { setLoading(false) }
   }, [])
 
@@ -67,7 +68,8 @@ export default function GradingPolicyPage() {
       setSuccess('Institution grading policy saved.')
       await load()
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err?.response?.data?.message || 'Unable to save grading policy.')
+      const detail = err?.response?.data?.detail
+      setError(typeof detail === 'string' ? detail : 'Check that grade bands cover 0–100 without gaps or overlaps.')
     } finally { setSaving(false) }
   }
 
