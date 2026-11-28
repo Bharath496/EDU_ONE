@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -40,6 +40,7 @@ class ExamCreatePayload(BaseModel):
     start_at: datetime
     end_at: datetime
     max_marks: float = Field(gt=0, le=1000)
+    weight_percent: float = Field(default=100, gt=0, le=100)
 
 
 class ResultEntryPayload(BaseModel):
@@ -75,7 +76,7 @@ def _exam_dict(exam: Exam) -> dict:
         "id": exam.id, "course_id": exam.course_id, "code": exam.code,
         "title": exam.title, "exam_type": exam.exam_type,
         "start_at": exam.start_at.isoformat(), "end_at": exam.end_at.isoformat(),
-        "max_marks": float(exam.max_marks), "status": exam.status,
+        "max_marks": float(exam.max_marks), "weight_percent": float(exam.weight_percent), "status": exam.status,
     }
 
 
@@ -147,11 +148,18 @@ def create_exam(
     course = _load_course(db, principal, payload.course_id)
     if payload.start_at.tzinfo is None or payload.end_at.tzinfo is None or payload.end_at <= payload.start_at:
         raise HTTPException(status_code=422, detail="Exam start and end must be timezone-aware and end after start")
+    current_weight = db.scalar(select(func.coalesce(func.sum(Exam.weight_percent), 0)).where(
+        Exam.institution_id == principal.institution.id,
+        Exam.course_id == course.id,
+        Exam.status != "cancelled",
+    )) or Decimal("0")
+    if Decimal(str(current_weight)) + Decimal(str(payload.weight_percent)) > Decimal("100.00"):
+        raise HTTPException(status_code=422, detail="Published and planned exam weights for a course cannot exceed 100 percent")
     exam = Exam(
         institution_id=principal.institution.id, course_id=course.id,
         code=payload.code.strip().upper(), title=payload.title.strip(),
         exam_type=payload.exam_type, start_at=payload.start_at, end_at=payload.end_at,
-        max_marks=Decimal(str(payload.max_marks)), created_by=principal.user.id,
+        max_marks=Decimal(str(payload.max_marks)), weight_percent=Decimal(str(payload.weight_percent)), created_by=principal.user.id,
     )
     db.add(exam)
     try:

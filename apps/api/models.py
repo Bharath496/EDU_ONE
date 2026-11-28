@@ -205,6 +205,7 @@ class Exam(Base):
     __tablename__ = "exams"
     __table_args__ = (
         UniqueConstraint("institution_id", "code", name="uq_exam_institution_code"),
+        CheckConstraint("weight_percent > 0 AND weight_percent <= 100", name="ck_exam_weight_percent"),
         Index("ix_exams_tenant_course_date", "institution_id", "course_id", "start_at"),
     )
 
@@ -217,6 +218,7 @@ class Exam(Base):
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     max_marks: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
+    weight_percent: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=Decimal("100.00"))
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -583,3 +585,36 @@ class AcademicClass(Base):
     advisor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class GradingPolicy(Base):
+    __tablename__ = "grading_policies"
+    __table_args__ = (
+        UniqueConstraint("institution_id", name="uq_grading_policy_institution"),
+        UniqueConstraint("institution_id", "id", name="uq_grading_policy_tenant_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class GradingBand(Base):
+    __tablename__ = "grading_bands"
+    __table_args__ = (
+        UniqueConstraint("policy_id", "grade", name="uq_grading_band_policy_grade"),
+        UniqueConstraint("policy_id", "min_percentage", name="uq_grading_band_policy_min"),
+        ForeignKeyConstraint(["institution_id", "policy_id"], ["grading_policies.institution_id", "grading_policies.id"], ondelete="CASCADE", name="fk_grading_band_tenant_policy"),
+        CheckConstraint("min_percentage >= 0 AND max_percentage <= 100 AND max_percentage > min_percentage", name="ck_grading_band_percentage_range"),
+        CheckConstraint("grade_points >= 0 AND grade_points <= 10", name="ck_grading_band_points"),
+        Index("ix_grading_bands_tenant_policy", "institution_id", "policy_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    policy_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    grade: Mapped[str] = mapped_column(String(8), nullable=False)
+    min_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    max_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    grade_points: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    is_pass: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

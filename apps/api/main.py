@@ -29,6 +29,7 @@ from timetable_routes import calendar_router, timetable_router
 from placement_routes import router as placement_router
 from leave_routes import router as leave_router
 from structure_routes import router as structure_router
+from grading_routes import policy_router as grading_policy_router, gpa_router
 
 
 app = FastAPI(
@@ -107,6 +108,8 @@ app.include_router(calendar_router)
 app.include_router(placement_router)
 app.include_router(leave_router)
 app.include_router(structure_router)
+app.include_router(grading_policy_router)
+app.include_router(gpa_router)
 
 
 Role = Literal["Super Admin", "College Admin", "Faculty", "Student", "Parent", "Staff"]
