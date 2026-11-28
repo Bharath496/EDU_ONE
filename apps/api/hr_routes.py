@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from auth_routes import AuthPrincipal, get_current_principal
@@ -147,13 +148,21 @@ def create_staff_profile(
         joining_date=payload.joining_date, status="active", created_by=principal.user.id,
     )
     db.add(profile)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Employee code or staff account is already assigned") from exc
     db.add(AuditEvent(
         institution_id=principal.institution.id, actor_user_id=principal.user.id,
         action="hr.staff_profile.created", resource_type="staff_profile",
         resource_id=profile.id, details={"user_id": user.id, "employee_code": profile.employee_code},
     ))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Employee code or staff account is already assigned") from exc
     db.refresh(profile)
     department = _validate_department(db, principal.institution.id, profile.department_id)
     return _staff_dict(profile, user, department)
@@ -249,7 +258,11 @@ def update_staff_profile(
         action="hr.staff_profile.updated", resource_type="staff_profile",
         resource_id=profile.id, details={"fields": sorted(changes)},
     ))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Employee code is already assigned") from exc
     db.refresh(profile)
     user = db.get(User, profile.user_id)
     department = _validate_department(db, principal.institution.id, profile.department_id)
