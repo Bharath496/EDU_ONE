@@ -1,8 +1,8 @@
 # EDU_ONE / Know Envi — Project Status
 
-Status reviewed: 27 November 2026  
+Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Verified code checkpoints: `12be1a86065d2fff0a28b2afca872d0168b7f8a3` (timetable UI) and `e8ace3cc364c04102e8dd04518262a1da8e94810` (parent timetable API/test). The branch tip also contains a College Admin audit reader and student-support analytics API/dashboard added after these verified checkpoints. Their current-head CI run is queued and has not produced a result yet; treat those two latest features as implemented but not yet verified. Documentation and CI-concurrency updates are also present.  
+Latest verified code checkpoint: `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302`. The complete current-head CI passed on this commit: frontend lint, TypeScript check and production build; API suite (**90 passed**); Alembic migration validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. The dependency security audit also passed for both Python and npm packages.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -20,19 +20,20 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 ## Implemented foundation
 
 - Institution, user, role, student profile, parent/student link, staff assignment, session and audit-event models.
-- Eight initial Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar and placements.
+- Nine Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements and leave requests.
 - Password hashing with PBKDF2-HMAC-SHA256 and per-password salts.
 - Short-lived signed access tokens and database-stored hashed refresh tokens with rotation/revocation.
 - HttpOnly refresh cookie settings and trusted-origin checks for refresh/logout.
 - Server-side permission map and tenant/ownership/department/class/course scope checks.
 - Student profiles, course catalogue/enrolments, attendance sessions/records/locking, exams, marks/results publication, assignments/submissions/grading.
 - Fee invoices and pending payment requests. Only authorized finance staff can verify/reject a request; a client-provided reference is not proof of payment.
-- Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar and placement opportunity/application endpoints.
+- Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar, placement opportunity/application endpoints and student/staff leave requests with HR/leadership review.
 - Audit events for key mutations plus a College Admin-only, institution-scoped audit reader.
 - Missingness-aware student early-support analytics using locked attendance and published marks, with department/class scoping and a human-review disclaimer.
 - Liveness and database-readiness endpoints.
 - Dockerfile, PostgreSQL Compose stack, migration service and one-time first-admin bootstrap script.
-- CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration and API container build.
+- CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration, API container build and PostgreSQL/API integration readiness.
+- Dependabot update configuration for npm, Python and GitHub Actions; scheduled npm and pip security audits. The current audit run reports no known vulnerabilities in the pinned dependency sets.
 - Service worker restricted to public static assets; navigation and API/dynamic responses are not cached.
 - Demo dashboard and learner module views (alerts, assignments, attendance, fees and marks) use explicit stable fixture IDs rather than display-name matching or a fallback to the first student.
 - API responses include security headers and private `/v1` responses are marked `Cache-Control: no-store`; institutional login validates the trusted request origin.
@@ -49,8 +50,9 @@ These are CI results at the named commits, not a claim that every later commit h
 | `68e5f4abca475b2d9a11277834b4151a41a76407` | Full CI passed: frontend lint/typecheck/build; API suite **76 passed**; Alembic migration validation; Compose config; API image build; PostgreSQL + API Compose integration stack reached `/ready` and shut down cleanly |
 | `e8ace3cc364c04102e8dd04518262a1da8e94810` | API suite **77 passed**; migration, Compose config, API image build and PostgreSQL/API integration checks passed |
 | `12be1a86065d2fff0a28b2afca872d0168b7f8a3` | Frontend lint, TypeScript check and production build passed with the live timetable/calendar page included; API and PostgreSQL integration checks also passed |
+| `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302` | Full CI passed: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 
-The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation and API security headers. The current branch head is a README-only documentation commit on top of that verified code. Review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for any subsequent changes.
+The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation and API security headers. The current branch head is the verified code checkpoint above. Review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for subsequent changes.
 
 ## Remaining work before a production pilot
 
@@ -61,9 +63,9 @@ The verified code commit includes the fee-payment row locking, service-worker ca
 - Private document storage, upload validation, malware scanning and short-lived download access.
 - Payment gateway checkout, signed provider webhooks and reconciliation; current finance verification is manual.
 - Email/SMS/push notification delivery.
-- Formal academic hierarchy administration for departments, programmes, classes, sections and subject assignments.
+- Formal academic hierarchy administration for departments, programmes, classes, sections and subject assignments; current HOD/class-advisor scope IDs still need a complete managed hierarchy and review workflow.
 - Additional analytics inputs such as trend history, assignment completion and mentor context; current early-support scoring uses only locked attendance and published exam marks.
-- Full UI workflows for all staff designations, plus exam hall tickets/seating, grade-point/CGPA calculation, file-based assignment submission and richer student/parent services.
+- Complete UI workflows for every staff designation, parent-side leave submission UI, exam hall tickets/seating, institution-configurable grade-point/CGPA calculation, file-based assignment submission and richer student/parent services.
 - End-to-end, accessibility, load and independent security testing.
 - Institutional privacy/consent, retention/deletion and data-processing policies.
 
