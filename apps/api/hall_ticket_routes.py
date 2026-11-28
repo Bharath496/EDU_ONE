@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from database import get_db
 from models import (
     AttendanceRecord, AttendanceSession, AuditEvent, CourseEnrollment,
     Exam, ExamEligibilityPolicy, FeeInvoice, FeePayment, HallTicket,
-    ParentStudentLink, SeatAllocation, StudentProfile,
+    ParentStudentLink, SeatAllocation, StudentProfile, User,
 )
 
 router = APIRouter(tags=["hall-tickets"])
@@ -83,6 +83,7 @@ def save_eligibility_policy(payload: EligibilityPolicyPayload, principal: Annota
     policy.require_fee_clearance = payload.require_fee_clearance
     policy.excused_counts_as_present = payload.excused_counts_as_present
     policy.updated_by = principal.user.id
+    db.flush()
     db.add(AuditEvent(institution_id=principal.institution.id, actor_user_id=principal.user.id, action="exam.eligibility_policy.updated", resource_type="exam_eligibility_policy", resource_id=policy.id, details={}))
     db.commit()
     db.refresh(policy)
@@ -236,17 +237,18 @@ def list_exam_hall_tickets(exam_id: str, principal: Annotated[AuthPrincipal, Dep
     if exam is None:
         raise HTTPException(status_code=404, detail="Exam not found")
     rows = db.execute(
-        select(HallTicket, SeatAllocation, StudentProfile)
+        select(HallTicket, SeatAllocation, StudentProfile, User)
         .outerjoin(SeatAllocation, SeatAllocation.hall_ticket_id == HallTicket.id)
         .join(StudentProfile, StudentProfile.id == HallTicket.student_profile_id)
+        .join(User, User.id == StudentProfile.user_id)
         .where(HallTicket.institution_id == principal.institution.id, HallTicket.exam_id == exam.id)
         .order_by(StudentProfile.registration_number)
     ).all()
     return [{
         **_ticket_dict(ticket, seat),
         "registration_number": profile.registration_number,
-        "student_name": profile.user.full_name if profile.user else None,
-    } for ticket, seat, profile in rows]
+        "student_name": user.full_name,
+    } for ticket, seat, profile, user in rows]
 
 
 @router.post("/v1/exams/{exam_id}/seating")
@@ -277,8 +279,8 @@ def allocate_exam_seats(exam_id: str, payload: SeatingPayload, principal: Annota
     for item in payload.allocations:
         db.add(SeatAllocation(
             institution_id=principal.institution.id, exam_id=exam.id,
-            hall_ticket_id=item.hall_ticket_id, room=item.room.strip(),
-            seat_number=item.seat_number.strip(), assigned_by=principal.user.id,
+            hall_ticket_id=item.hall_ticket_id, room=item.room.strip().upper(),
+            seat_number=item.seat_number.strip().upper(), assigned_by=principal.user.id,
         ))
     db.add(AuditEvent(institution_id=principal.institution.id, actor_user_id=principal.user.id, action="exam.seating.allocated", resource_type="exam", resource_id=exam.id, details={"allocations": len(payload.allocations)}))
     try:
