@@ -2,7 +2,7 @@
 
 Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint: `5e02a54a463ff7cc88646be94ee91b4211bed170`. Full CI passed: frontend lint, TypeScript check and production build; API suite (**99 passed**); eleven-migration Alembic validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. Python and npm dependency security audits also passed.  
+Latest verified code checkpoint: `d1bf49d1522da00d87a832fc7375006e475d6591`. Full CI passed: frontend lint, TypeScript check and production build; API suite (**99 passed**); eleven-migration Alembic validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. Python and npm dependency security audits also passed.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -34,7 +34,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Liveness and database-readiness endpoints.
 - Dockerfile, PostgreSQL Compose stack, migration service and one-time first-admin bootstrap script.
 - Department, programme, class and section administration UI/API with tenant-safe references and validation when creating student profiles, courses and staff assignments.
-- Grading policy configuration UI, exam-weight entry and student GPA/CGPA display.
+- Grading policy configuration UI, exam-weight entry and student GPA/CGPA display, plus verified-parent GPA access for linked students.
 - CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration, API container build and PostgreSQL/API integration readiness.
 - Dependabot update configuration for npm, Python and GitHub Actions; scheduled npm and pip security audits. The current audit run reports no known vulnerabilities in the pinned dependency sets.
 - Service worker restricted to public static assets; navigation and API/dynamic responses are not cached.
@@ -57,8 +57,9 @@ These are CI results at the named commits, not a claim that every later commit h
 | `9c47b7a6e07e118d8a3eefaf1dada1cace6814bd` | Full CI passed after parent-linked leave submission and permission-matrix updates: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness. Python and npm dependency audits also passed. |
 | `bc4a55216a502c34f9a9278aee7e60ee992147f6` | Full CI passed after academic hierarchy and scope enforcement: frontend lint/typecheck/build; API suite **94 passed**; ten-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 | `5e02a54a463ff7cc88646be94ee91b4211bed170` | Full CI passed after institution-configurable grading and weighted GPA/CGPA: frontend lint/typecheck/build; API suite **99 passed**; eleven-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
+| `d1bf49d1522da00d87a832fc7375006e475d6591` | Full CI passed after parent GPA view and grading-policy validation UI: frontend lint/typecheck/build; API suite **99 passed**; eleven-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 
-The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation, API security headers, tenant-owned academic hierarchy, department/class scoped review, and institution-configured weighted GPA/CGPA. See [CI run 46194975131](https://github.com/Bharath496/EDU_ONE/actions/runs/46194975131) and [dependency audit run 46194975151](https://github.com/Bharath496/EDU_ONE/actions/runs/46194975151). Documentation-only commits may follow this verified code checkpoint; review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for later code changes.
+The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation, API security headers, tenant-owned academic hierarchy, department/class scoped review, institution-configured weighted GPA/CGPA, and verified-parent GPA access. See [CI run 46195186068](https://github.com/Bharath496/EDU_ONE/actions/runs/46195186068) and [dependency audit run 46195186076](https://github.com/Bharath496/EDU_ONE/actions/runs/46195186076). Documentation-only commits may follow this verified code checkpoint; review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for later code changes.
 
 ## Remaining work before a production pilot
 
