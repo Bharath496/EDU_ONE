@@ -23,8 +23,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Audit locked npm dependencies
-        run: npm audit --package-lock-only --audit-level=high
+      - name: Resolve frontend workspace dependencies
+        run: npm --prefix apps/web install --ignore-scripts --no-fund --no-audit
+      - name: Audit frontend dependencies
+        run: npm --prefix apps/web audit --audit-level=high
 
   python-audit:
     name: Python dependency audit
