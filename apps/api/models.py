@@ -280,6 +280,7 @@ class AssignmentSubmission(Base):
     feedback: Mapped[str | None] = mapped_column(Text)
     graded_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    file_id: Mapped[str | None] = mapped_column(ForeignKey("assignment_files.id", ondelete="SET NULL"))
 
 
 class FeeInvoice(Base):
@@ -672,3 +673,24 @@ class SeatAllocation(Base):
     seat_number: Mapped[str] = mapped_column(String(20), nullable=False)
     assigned_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class AssignmentFile(Base):
+    __tablename__ = "assignment_files"
+    __table_args__ = (
+        UniqueConstraint("storage_key", name="uq_assignment_file_storage_key"),
+        CheckConstraint("size_bytes > 0 AND size_bytes <= 10485760", name="ck_assignment_file_size"),
+        Index("ix_assignment_files_tenant_assignment", "institution_id", "assignment_id"),
+        Index("ix_assignment_files_tenant_student", "institution_id", "student_profile_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    assignment_id: Mapped[str] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False)
+    student_profile_id: Mapped[str] = mapped_column(ForeignKey("student_profiles.id", ondelete="RESTRICT"), nullable=False)
+    uploaded_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(180), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

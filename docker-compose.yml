@@ -36,6 +36,9 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       AUTH_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-http://localhost:3000}
       EDUONE_DEMO_MODE: "false"
+      EDUONE_PRIVATE_STORAGE_DIR: /app/private_uploads
+    volumes:
+      - eduone-private-uploads:/app/private_uploads
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
@@ -51,3 +54,4 @@ services:
 
 volumes:
   eduone-postgres:
+  eduone-private-uploads:

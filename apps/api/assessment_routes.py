@@ -5,8 +5,9 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,9 +16,11 @@ from academic_routes import _authorize_course, _load_course, _visible_course_que
 from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, authorize
 from database import get_db
+from private_storage import MAX_UPLOAD_BYTES, delete_private_file, resolve_private_file, store_private_file, validate_assignment_file
 from models import (
     AcademicCourse,
     Assignment,
+    AssignmentFile,
     AssignmentSubmission,
     AuditEvent,
     CourseEnrollment,
@@ -63,7 +66,14 @@ class AssignmentCreatePayload(BaseModel):
 
 
 class AssignmentSubmissionPayload(BaseModel):
-    content: str = Field(min_length=1, max_length=20000)
+    content: str = Field(default="", max_length=20000)
+    file_id: str | None = None
+
+    @model_validator(mode="after")
+    def require_content_or_file(self):
+        if not self.content.strip() and not self.file_id:
+            raise ValueError("Provide submission text or upload a file")
+        return self
 
 
 class GradeSubmissionPayload(BaseModel):
@@ -420,9 +430,10 @@ def list_assignment_submissions(
     course = _load_course(db, principal, assignment.course_id)
     _authorize_course(principal, course, "marks.read")
     rows = db.execute(
-        select(AssignmentSubmission, StudentProfile, User)
+        select(AssignmentSubmission, StudentProfile, User, AssignmentFile)
         .join(StudentProfile, StudentProfile.id == AssignmentSubmission.student_profile_id)
         .join(User, User.id == StudentProfile.user_id)
+        .outerjoin(AssignmentFile, AssignmentFile.id == AssignmentSubmission.file_id)
         .where(
             AssignmentSubmission.institution_id == principal.institution.id,
             AssignmentSubmission.assignment_id == assignment.id,
@@ -436,8 +447,108 @@ def list_assignment_submissions(
         "submitted_at": submission.submitted_at.isoformat(),
         "marks_obtained": float(submission.marks_obtained) if submission.marks_obtained is not None else None,
         "feedback": submission.feedback,
-    } for submission, profile, user in rows]
+        "file": {"id": file_row.id, "filename": file_row.original_filename, "size_bytes": file_row.size_bytes, "content_type": file_row.content_type} if file_row else None,
+    } for submission, profile, user, file_row in rows]
 
+
+
+
+@assignment_router.post("/{assignment_id}/files", status_code=status.HTTP_201_CREATED)
+async def upload_assignment_file(
+    assignment_id: str,
+    file: UploadFile = File(...),
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)] = None,
+    db: Annotated[Session, Depends(get_db)] = None,
+) -> dict:
+    if "Student" not in principal.roles:
+        raise HTTPException(status_code=403, detail="Only students can upload assignment files")
+    profile = db.scalar(select(StudentProfile).where(
+        StudentProfile.institution_id == principal.institution.id,
+        StudentProfile.user_id == principal.user.id,
+        StudentProfile.is_active.is_(True),
+    ))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    assignment = db.scalar(select(Assignment).where(
+        Assignment.id == assignment_id,
+        Assignment.institution_id == principal.institution.id,
+        Assignment.status == "published",
+    ))
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    enrollment = db.scalar(select(CourseEnrollment.id).where(
+        CourseEnrollment.institution_id == principal.institution.id,
+        CourseEnrollment.course_id == assignment.course_id,
+        CourseEnrollment.student_profile_id == profile.id,
+        CourseEnrollment.status == "active",
+    ))
+    if enrollment is None:
+        raise HTTPException(status_code=403, detail="You are not enrolled in this assignment's course")
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        filename, extension, content_type, digest = validate_assignment_file(file.filename or "", data)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    storage_key = store_private_file(principal.institution.id, extension, data)
+    file_row = AssignmentFile(
+        institution_id=principal.institution.id, assignment_id=assignment.id,
+        student_profile_id=profile.id, uploaded_by=principal.user.id,
+        original_filename=filename, storage_key=storage_key,
+        content_type=content_type, size_bytes=len(data), sha256=digest,
+    )
+    db.add(file_row)
+    try:
+        db.flush()
+        db.add(AuditEvent(
+            institution_id=principal.institution.id, actor_user_id=principal.user.id,
+            action="assignment.file.uploaded", resource_type="assignment_file",
+            resource_id=file_row.id, details={"assignment_id": assignment.id, "size_bytes": len(data)},
+        ))
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_private_file(storage_key)
+        raise
+    return {"id": file_row.id, "assignment_id": assignment.id, "filename": file_row.original_filename, "content_type": file_row.content_type, "size_bytes": file_row.size_bytes, "sha256": file_row.sha256}
+
+
+@assignment_router.get("/{assignment_id}/files/{file_id}")
+def download_assignment_file(
+    assignment_id: str,
+    file_id: str,
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    file_row = db.scalar(select(AssignmentFile).where(
+        AssignmentFile.id == file_id,
+        AssignmentFile.assignment_id == assignment_id,
+        AssignmentFile.institution_id == principal.institution.id,
+    ))
+    if file_row is None:
+        raise HTTPException(status_code=404, detail="Assignment file not found")
+    assignment = db.scalar(select(Assignment).where(
+        Assignment.id == assignment_id,
+        Assignment.institution_id == principal.institution.id,
+    ))
+    profile = db.scalar(select(StudentProfile).where(
+        StudentProfile.id == file_row.student_profile_id,
+        StudentProfile.institution_id == principal.institution.id,
+    ))
+    course = db.scalar(select(AcademicCourse).where(
+        AcademicCourse.id == assignment.course_id,
+        AcademicCourse.institution_id == principal.institution.id,
+    )) if assignment else None
+    if assignment is None or profile is None or course is None:
+        raise HTTPException(status_code=404, detail="Assignment file not found")
+    _student_course_scope(principal, profile, course, "marks.read")
+    try:
+        path = resolve_private_file(file_row.storage_key)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Assignment file is unavailable") from exc
+    return FileResponse(
+        path, media_type=file_row.content_type, filename=file_row.original_filename,
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
 
 @assignment_router.post("/{assignment_id}/submissions", status_code=status.HTTP_201_CREATED)
 def submit_assignment(
@@ -472,9 +583,21 @@ def submit_assignment(
         raise HTTPException(status_code=403, detail="You are not enrolled in this assignment's course")
     now = datetime.now(timezone.utc)
     due = assignment.due_at if assignment.due_at.tzinfo else assignment.due_at.replace(tzinfo=timezone.utc)
+    file_row = None
+    if payload.file_id:
+        file_row = db.scalar(select(AssignmentFile).where(
+            AssignmentFile.id == payload.file_id,
+            AssignmentFile.institution_id == principal.institution.id,
+            AssignmentFile.assignment_id == assignment.id,
+            AssignmentFile.student_profile_id == profile.id,
+            AssignmentFile.uploaded_by == principal.user.id,
+        ))
+        if file_row is None:
+            raise HTTPException(status_code=404, detail="Uploaded assignment file not found")
     submission = AssignmentSubmission(
         institution_id=principal.institution.id, assignment_id=assignment.id,
         student_profile_id=profile.id, content=payload.content,
+        file_id=file_row.id if file_row else None,
         status="late" if now > due else "submitted",
     )
     db.add(submission)
@@ -493,6 +616,7 @@ def submit_assignment(
         "id": submission.id, "assignment_id": assignment.id,
         "student_profile_id": profile.id, "status": submission.status,
         "submitted_at": submission.submitted_at.isoformat(),
+        "file": {"id": file_row.id, "filename": file_row.original_filename, "size_bytes": file_row.size_bytes} if file_row else None,
     }
 
 
