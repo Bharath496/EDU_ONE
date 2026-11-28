@@ -5,21 +5,21 @@ This matrix describes the current institutional API permission model. The server
 | Role | Current access model | Main capabilities |
 |---|---|---|
 | Super Admin | Platform-only. No automatic access to a college's records. | Platform/institution administration permissions are reserved for future platform-level routes. |
-| College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports and audit access. |
-| Principal / Vice Principal | Institution-wide read access for permitted academic and operational areas. | Read student/faculty/academic/attendance/exam/marks/fee records, reports, publish notices and manage support. No general finance verification grant. |
-| HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports and notices. |
-| Class Advisor | Class-scoped through an explicit class assignment. | Read assigned-class students and academics, manage attendance, view marks/assignments/exams and publish notices. |
-| Faculty | Course-scoped through explicit course assignments. | Read students enrolled in assigned courses; read/write attendance and marks; manage assignments; read exams and library. |
+| College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports, audit access and institution-wide leave review. |
+| Principal / Vice Principal | Institution-wide read access for permitted academic and operational areas. | Read student/faculty/academic/attendance/exam/marks/fee records, reports, publish notices, manage support and review leave requests. No general finance verification grant. |
+| HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports, notices and their own leave requests. |
+| Class Advisor | Class-scoped through an explicit class assignment. | Read assigned-class students and academics, manage attendance, view marks/assignments/exams and publish notices and submit their own leave requests. |
+| Faculty | Course-scoped through explicit course assignments. | Read students enrolled in assigned courses; read/write attendance and marks; manage assignments; read exams and library; submit their own leave requests. |
 | Exam Cell | Institution-scoped for exam operations. | Read student records, manage exams, enter/publish marks and read reports. |
 | Accounts | Institution-scoped finance access. | Read student billing identities, manage invoices, view pending payment requests, verify/reject payments and read finance reports. |
 | Librarian | Institution-scoped library operations. | Read student directory for circulation, manage books and issue/return loans. |
 | Placement Officer | Institution-scoped placement access. | Read student profiles, manage opportunities and application outcomes, and read reports. |
-| HR | Faculty/HR access. | Read faculty records, manage HR functions and read reports. |
-| Admissions | Institution-scoped admissions access. | Create student profiles and read student records/reports. |
-| Hostel Warden / Transport Coordinator | Service-specific permissions; broad student-directory access is not enabled. | Hostel or transport operations are role grants, but dedicated assignment-scoped student lookup workflows remain to be completed. |
-| Support Staff | Support-ticket access only; no general student-directory access. | Manage institutional support tickets and their message threads; authorized roles can assign tickets to Support Staff. |
+| HR | Faculty/HR access. | Read faculty records, manage HR functions, review institution leave requests and read reports. |
+| Admissions | Institution-scoped admissions access. | Create student profiles and read student records/reports and submit their own leave requests. |
+| Hostel Warden / Transport Coordinator | Service-specific permissions; broad student-directory access is not enabled. | Submit own leave requests. Hostel or transport operations are role grants, but dedicated assignment-scoped student lookup workflows remain to be completed. |
+| Support Staff | Support-ticket access only; no general student-directory access. | Manage institutional support tickets and their message threads; submit own leave requests; authorized roles can assign tickets to Support Staff. |
 | Student | Own-record scope. | Read own profile, courses, attendance, published results, assignments, fees, library loans, announcements and placements; create own support tickets and placement applications. |
-| Parent | Verified linked-student scope. | Read only student records explicitly linked and verified by the institution; create support tickets for linked students. |
+| Parent | Verified linked-student scope. | Read only student records explicitly linked and verified by the institution; create support tickets and leave requests for verified linked students. |
 
 ## Scope rules
 
@@ -37,7 +37,7 @@ This matrix describes the current institutional API permission model. The server
 - Job designation (for example Assistant Professor, Associate Professor, mentor, or coordinator) is not yet a separate first-class field from role grants.
 - Formal Department, Programme, Class, Section and Subject entities and their full administration screens are incomplete; some scope identifiers are currently stored as IDs/strings.
 - Hostel and transport student access needs explicit allocation models before any student lookup is granted.
-- Support ticket assignment filters and full staff workload management need further hardening.
+- Support ticket assignment filters and full staff workload management need further hardening. HOD/Class Advisor leave review is not yet scoped to their department/class assignments.
 - Platform Super Admin institution lifecycle routes and cross-tenant audit reporting are not implemented.
 - Multi-role UI selection/active-role switching is not yet complete even though the API can store multiple role grants.
 
