@@ -643,6 +643,23 @@ class ApiClient {
     return response.data
   }
 
+  async getMyGpa() {
+    const response = await this.client.get('/v1/results/me/gpa')
+    return response.data
+  }
+  async getStudentGpa(studentId: string) {
+    const response = await this.client.get('/v1/results/students/' + studentId + '/gpa')
+    return response.data
+  }
+  async getGradingPolicy() {
+    const response = await this.client.get('/v1/grading-policy')
+    return response.data
+  }
+  async saveGradingPolicy(payload: { name: string; bands: Array<{ grade: string; min_percentage: number; max_percentage: number; grade_points: number; is_pass: boolean }> }) {
+    const response = await this.client.put('/v1/grading-policy', payload)
+    return response.data
+  }
+
 }
 
 export const api = new ApiClient()
