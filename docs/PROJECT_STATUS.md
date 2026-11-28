@@ -2,7 +2,7 @@
 
 Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint: `bc4a55216a502c34f9a9278aee7e60ee992147f6`. Full CI passed: frontend lint, TypeScript check and production build; API suite (**94 passed**); ten-migration Alembic validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. Python and npm dependency security audits also passed.  
+Latest verified code checkpoint: `5e02a54a463ff7cc88646be94ee91b4211bed170`. Full CI passed: frontend lint, TypeScript check and production build; API suite (**99 passed**); eleven-migration Alembic validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. Python and npm dependency security audits also passed.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -20,12 +20,13 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 ## Implemented foundation
 
 - Institution, user, role, student profile, parent/student link, staff assignment, session, audit-event and tenant-owned academic hierarchy models (Department, AcademicProgramme and AcademicClass).
-- Ten Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests and formal academic structure.
+- Eleven Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure and institution grading policies.
 - Password hashing with PBKDF2-HMAC-SHA256 and per-password salts.
 - Short-lived signed access tokens and database-stored hashed refresh tokens with rotation/revocation.
 - HttpOnly refresh cookie settings and trusted-origin checks for refresh/logout.
 - Server-side permission map and tenant/ownership/department/class/course scope checks. HODs are tied to valid departments; class advisors receive class-scoped grants from managed class assignments.
-- Student profiles, course catalogue/enrolments, attendance sessions/records/locking, exams, marks/results publication, assignments/submissions/grading.
+- Student profiles, course catalogue/enrolments, attendance sessions/records/locking, exams with course assessment weights, marks/results publication, assignments/submissions/grading.
+- Institution-configurable grading bands and live credit-weighted SGPA/CGPA calculations. No GPA is calculated until the institution defines its official grade-point mapping and all enrolled course assessment weights have published results.
 - Fee invoices and pending payment requests. Only authorized finance staff can verify/reject a request; a client-provided reference is not proof of payment.
 - Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar, placement opportunity/application endpoints and student/staff leave requests with HR/leadership review, HOD department-scoped review, Class Advisor class-scoped review and verified-parent submission.
 - Audit events for key mutations plus a College Admin-only, institution-scoped audit reader.
@@ -33,6 +34,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Liveness and database-readiness endpoints.
 - Dockerfile, PostgreSQL Compose stack, migration service and one-time first-admin bootstrap script.
 - Department, programme, class and section administration UI/API with tenant-safe references and validation when creating student profiles, courses and staff assignments.
+- Grading policy configuration UI, exam-weight entry and student GPA/CGPA display.
 - CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration, API container build and PostgreSQL/API integration readiness.
 - Dependabot update configuration for npm, Python and GitHub Actions; scheduled npm and pip security audits. The current audit run reports no known vulnerabilities in the pinned dependency sets.
 - Service worker restricted to public static assets; navigation and API/dynamic responses are not cached.
@@ -54,8 +56,9 @@ These are CI results at the named commits, not a claim that every later commit h
 | `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302` | Full CI passed: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 | `9c47b7a6e07e118d8a3eefaf1dada1cace6814bd` | Full CI passed after parent-linked leave submission and permission-matrix updates: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness. Python and npm dependency audits also passed. |
 | `bc4a55216a502c34f9a9278aee7e60ee992147f6` | Full CI passed after academic hierarchy and scope enforcement: frontend lint/typecheck/build; API suite **94 passed**; ten-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
+| `5e02a54a463ff7cc88646be94ee91b4211bed170` | Full CI passed after institution-configurable grading and weighted GPA/CGPA: frontend lint/typecheck/build; API suite **99 passed**; eleven-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 
-The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation, API security headers, tenant-owned academic hierarchy and department/class scoped review. See [CI run 46194316262](https://github.com/Bharath496/EDU_ONE/actions/runs/46194316262) and [dependency audit run 46194316263](https://github.com/Bharath496/EDU_ONE/actions/runs/46194316263). Documentation-only commits may follow this verified code checkpoint; review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for later code changes.
+The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation, API security headers, tenant-owned academic hierarchy, department/class scoped review, and institution-configured weighted GPA/CGPA. See [CI run 46194975131](https://github.com/Bharath496/EDU_ONE/actions/runs/46194975131) and [dependency audit run 46194975151](https://github.com/Bharath496/EDU_ONE/actions/runs/46194975151). Documentation-only commits may follow this verified code checkpoint; review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for later code changes.
 
 ## Remaining work before a production pilot
 
@@ -68,7 +71,7 @@ The verified code commit includes the fee-payment row locking, service-worker ca
 - Email/SMS/push notification delivery.
 - Complete academic hierarchy lifecycle (edit/archive/transfer), subject-to-programme/class mapping, and migration of remaining legacy free-text scope references. The core Department/Programme/Class entities, admin screens and HOD/Class Advisor assignment scopes are now implemented.
 - Additional analytics inputs such as trend history, assignment completion and mentor context; current early-support scoring uses only locked attendance and published exam marks.
-- Complete UI workflows for every staff designation, exam hall tickets/seating, institution-configurable grade-point/CGPA calculation, file-based assignment submission and richer student/parent services.
+- Complete UI workflows for every staff designation, exam hall tickets/seating, repeat/backlog and academic-year GPA rules, file-based assignment submission and richer student/parent services.
 - End-to-end, accessibility, load and independent security testing.
 - Institutional privacy/consent, retention/deletion and data-processing policies.
 
