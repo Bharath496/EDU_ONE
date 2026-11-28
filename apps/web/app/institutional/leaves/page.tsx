@@ -18,11 +18,20 @@ type LeaveRow = {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   review_note?: string | null
 }
+type LinkedStudent = {
+  student_profile_id: string
+  registration_number: string
+  student_name: string
+  programme?: string | null
+  semester?: number | null
+}
 
 export default function InstitutionalLeavesPage() {
   const router = useRouter()
   const { user, token, isAuthenticated, isLoading } = useAuthStore()
   const [rows, setRows] = useState<LeaveRow[]>([])
+  const [linkedStudents, setLinkedStudents] = useState<LinkedStudent[]>([])
+  const [studentProfileId, setStudentProfileId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -32,15 +41,25 @@ export default function InstitutionalLeavesPage() {
   const [endDate, setEndDate] = useState('')
   const [reason, setReason] = useState('')
   const reviewer = ['College Admin', 'HR', 'Principal', 'Vice Principal'].includes(user?.role || '')
-  const canCreate = user?.role !== 'Parent'
+  const canCreate = user?.role !== 'Parent' || linkedStudents.length > 0
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
-    try { setRows(await api.getLeaveRequests()) }
-    catch (err: any) { setError(err?.response?.data?.detail || 'Unable to load leave requests.') }
-    finally { setLoading(false) }
-  }, [])
+    try {
+      const requests = await api.getLeaveRequests()
+      setRows(requests)
+      if (user?.role === 'Parent') {
+        const linked = await api.getMyLinkedStudents()
+        setLinkedStudents(linked)
+        if (!studentProfileId && linked.length) setStudentProfileId(linked[0].student_profile_id)
+      }
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Unable to load leave requests.')
+    } finally {
+      setLoading(false)
+    }
+  }, [studentProfileId, user?.role])
 
   useEffect(() => {
     if (isLoading) return
@@ -52,7 +71,10 @@ export default function InstitutionalLeavesPage() {
     event.preventDefault()
     setSaving(true); setError(''); setSuccess('')
     try {
-      await api.createLeaveRequest({ leave_type: leaveType, start_date: startDate, end_date: endDate, reason })
+      await api.createLeaveRequest({
+        leave_type: leaveType, start_date: startDate, end_date: endDate, reason,
+        ...(user?.role === 'Parent' ? { student_profile_id: studentProfileId } : {}),
+      })
       setReason(''); setSuccess('Leave request submitted for review.')
       await load()
     } catch (err: any) { setError(err?.response?.data?.detail || 'Unable to submit leave request.') }
@@ -82,17 +104,18 @@ export default function InstitutionalLeavesPage() {
         {canCreate && <Card><CardContent className="p-5">
           <h2 className="font-semibold text-slate-950">Request leave</h2>
           <form onSubmit={submit} className="mt-4 space-y-3">
+            {user?.role === 'Parent' && <label className="block text-sm">Student<select required value={studentProfileId} onChange={e => setStudentProfileId(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3">{linkedStudents.map(student => <option key={student.student_profile_id} value={student.student_profile_id}>{student.student_name} · {student.registration_number}</option>)}</select></label>}
             <label className="block text-sm">Leave type<select value={leaveType} onChange={e => setLeaveType(e.target.value as typeof leaveType)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3"><option value="casual">Casual</option><option value="sick">Sick</option><option value="earned">Earned</option><option value="on_duty">On duty</option><option value="other">Other</option></select></label>
             <label className="block text-sm">From<input required type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
             <label className="block text-sm">To<input required type="date" min={startDate || undefined} value={endDate} onChange={e => setEndDate(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
             <label className="block text-sm">Reason<textarea required minLength={5} maxLength={4000} value={reason} onChange={e => setReason(e.target.value)} rows={4} className="mt-1 w-full rounded-lg border border-slate-300 p-3" /></label>
             {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             {success && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-            <Button type="submit" disabled={saving || !startDate || !endDate || endDate < startDate} className="w-full">{saving ? 'Submitting...' : 'Submit request'}</Button>
+            <Button type="submit" disabled={saving || !startDate || !endDate || endDate < startDate || (user?.role === 'Parent' && !studentProfileId)} className="w-full">{saving ? 'Submitting...' : 'Submit request'}</Button>
           </form>
         </CardContent></Card>}
         <Card><CardContent className="p-5">
-          <h2 className="font-semibold text-slate-950">{reviewer ? 'Institution leave requests' : 'My leave requests'}</h2>
+          <h2 className="font-semibold text-slate-950">{reviewer ? 'Institution leave requests' : user?.role === 'Parent' ? 'Linked student leave requests' : 'My leave requests'}</h2>
           {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {success && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
           <div className="mt-4 space-y-3">
