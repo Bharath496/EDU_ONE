@@ -619,3 +619,55 @@ class GradingBand(Base):
     max_percentage: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     grade_points: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
     is_pass: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class ExamEligibilityPolicy(Base):
+    __tablename__ = "exam_eligibility_policies"
+    __table_args__ = (
+        UniqueConstraint("institution_id", name="uq_exam_eligibility_policy_institution"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    attendance_threshold_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    require_fee_clearance: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    excused_counts_as_present: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class HallTicket(Base):
+    __tablename__ = "hall_tickets"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "exam_id", "student_profile_id", name="uq_hall_ticket_exam_student"),
+        UniqueConstraint("institution_id", "ticket_number", name="uq_hall_ticket_number"),
+        CheckConstraint("status IN ('issued', 'held', 'revoked')", name="ck_hall_ticket_status"),
+        Index("ix_hall_tickets_tenant_exam_status", "institution_id", "exam_id", "status"),
+        Index("ix_hall_tickets_tenant_student", "institution_id", "student_profile_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    exam_id: Mapped[str] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), nullable=False)
+    student_profile_id: Mapped[str] = mapped_column(ForeignKey("student_profiles.id", ondelete="RESTRICT"), nullable=False)
+    ticket_number: Mapped[str] = mapped_column(String(120), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="held")
+    eligibility_details: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class SeatAllocation(Base):
+    __tablename__ = "exam_seat_allocations"
+    __table_args__ = (
+        UniqueConstraint("hall_ticket_id", name="uq_exam_seat_hall_ticket"),
+        UniqueConstraint("exam_id", "room", "seat_number", name="uq_exam_seat_room_number"),
+        Index("ix_exam_seats_tenant_exam_room", "institution_id", "exam_id", "room"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    exam_id: Mapped[str] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), nullable=False)
+    hall_ticket_id: Mapped[str] = mapped_column(ForeignKey("hall_tickets.id", ondelete="CASCADE"), nullable=False)
+    room: Mapped[str] = mapped_column(String(60), nullable=False)
+    seat_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    assigned_by: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
