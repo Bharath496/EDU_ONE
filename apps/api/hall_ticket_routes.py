@@ -257,7 +257,8 @@ def allocate_exam_seats(exam_id: str, payload: SeatingPayload, principal: Annota
     exam = db.scalar(select(Exam).where(Exam.id == exam_id, Exam.institution_id == principal.institution.id))
     if exam is None:
         raise HTTPException(status_code=404, detail="Exam not found")
-    if exam.start_at <= datetime.now(timezone.utc):
+    exam_start = exam.start_at if exam.start_at.tzinfo else exam.start_at.replace(tzinfo=timezone.utc)
+    if exam_start <= datetime.now(timezone.utc):
         raise HTTPException(status_code=409, detail="Seating cannot be changed after the exam has started")
     seat_keys = [(item.room.strip().upper(), item.seat_number.strip().upper()) for item in payload.allocations]
     ticket_ids = [item.hall_ticket_id for item in payload.allocations]
