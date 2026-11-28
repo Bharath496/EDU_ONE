@@ -604,12 +604,17 @@ class ApiClient {
     const response = await this.client.get('/v1/leaves')
     return response.data
   }
-  async createLeaveRequest(payload: { leave_type: 'casual' | 'sick' | 'earned' | 'on_duty' | 'other'; start_date: string; end_date: string; reason: string }) {
+  async createLeaveRequest(payload: { leave_type: 'casual' | 'sick' | 'earned' | 'on_duty' | 'other'; start_date: string; end_date: string; reason: string; student_profile_id?: string }) {
     const response = await this.client.post('/v1/leaves', payload)
     return response.data
   }
   async decideLeaveRequest(leaveId: string, status: 'approved' | 'rejected') {
     const response = await this.client.patch('/v1/leaves/' + leaveId + '/decision', { status })
+    return response.data
+  }
+
+  async getMyLinkedStudents() {
+    const response = await this.client.get('/v1/parent-links/me')
     return response.data
   }
 
