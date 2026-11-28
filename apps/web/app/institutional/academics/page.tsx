@@ -20,6 +20,7 @@ export default function InstitutionalAcademicsPage() {
   const [exams, setExams] = useState<any[]>([])
   const [assignments, setAssignments] = useState<any[]>([])
   const [results, setResults] = useState<any[]>([])
+  const [gpa, setGpa] = useState<any>(null)
   const [students, setStudents] = useState<any[]>([])
   const [submissions, setSubmissions] = useState<any[]>([])
   const [selectedCourse, setSelectedCourse] = useState('')
@@ -34,6 +35,7 @@ export default function InstitutionalAcademicsPage() {
   const [examStart, setExamStart] = useState('')
   const [examEnd, setExamEnd] = useState('')
   const [examMax, setExamMax] = useState('50')
+  const [examWeight, setExamWeight] = useState('100')
   const [assignmentTitle, setAssignmentTitle] = useState('')
   const [assignmentDescription, setAssignmentDescription] = useState('')
   const [assignmentDue, setAssignmentDue] = useState('')
@@ -47,12 +49,13 @@ export default function InstitutionalAcademicsPage() {
     setLoading(true); setError('')
     try {
       if (studentMode) {
-        const [examRows, assignmentRows, resultRows] = await Promise.all([
-          api.getInstitutionalExams(), api.getInstitutionalAssignments(), api.getMyResults(),
+        const [examRows, assignmentRows, resultRows, gpaRow] = await Promise.all([
+          api.getInstitutionalExams(), api.getInstitutionalAssignments(), api.getMyResults(), api.getMyGpa(),
         ])
         setExams(Array.isArray(examRows) ? examRows : [])
         setAssignments(Array.isArray(assignmentRows) ? assignmentRows : [])
         setResults(Array.isArray(resultRows) ? resultRows : [])
+        setGpa(gpaRow)
       } else {
         const [courseRows, examRows, assignmentRows] = await Promise.all([
           api.getInstitutionalCourses(), api.getInstitutionalExams(), api.getInstitutionalAssignments(),
@@ -80,7 +83,7 @@ export default function InstitutionalAcademicsPage() {
         course_id: selectedCourse, code: examCode, title: examTitle,
         exam_type: examType as 'internal' | 'midterm' | 'final' | 'quiz' | 'practical',
         start_at: new Date(examStart).toISOString(), end_at: new Date(examEnd).toISOString(),
-        max_marks: Number(examMax),
+        max_marks: Number(examMax), weight_percent: Number(examWeight),
       })
       setExamCode(''); setExamTitle(''); setExamStart(''); setExamEnd('')
       setSuccess('Exam created in draft. Publish it before marks entry.')
@@ -189,6 +192,7 @@ export default function InstitutionalAcademicsPage() {
           <input required placeholder="Exam title" value={examTitle} onChange={e => setExamTitle(e.target.value)} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" />
           <select value={examType} onChange={e => setExamType(e.target.value)} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"><option value="internal">Internal</option><option value="midterm">Midterm</option><option value="final">Final</option><option value="quiz">Quiz</option><option value="practical">Practical</option></select>
           <input required type="number" min="1" step="0.5" value={examMax} onChange={e => setExamMax(e.target.value)} className="h-10 rounded-lg border border-slate-300 px-3 text-sm" placeholder="Maximum marks" />
+          <label className="text-sm">Course weight (%)<input required type="number" min="0.01" max="100" step="0.01" value={examWeight} onChange={e => setExamWeight(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
           <label className="text-sm">Start<input required type="datetime-local" value={examStart} onChange={e => setExamStart(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
           <label className="text-sm">End<input required type="datetime-local" value={examEnd} onChange={e => setExamEnd(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3" /></label>
           <div className="sm:col-span-2"><Button type="submit" disabled={saving || !selectedCourse}>Create exam</Button></div>
