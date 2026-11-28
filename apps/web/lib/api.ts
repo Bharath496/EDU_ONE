@@ -660,6 +660,35 @@ class ApiClient {
     return response.data
   }
 
+  async getExamEligibilityPolicy() {
+    const response = await this.client.get('/v1/exam-eligibility-policy')
+    return response.data
+  }
+  async saveExamEligibilityPolicy(payload: { attendance_threshold_percent: number | null; require_fee_clearance: boolean; excused_counts_as_present: boolean }) {
+    const response = await this.client.put('/v1/exam-eligibility-policy', payload)
+    return response.data
+  }
+  async issueHallTickets(examId: string) {
+    const response = await this.client.post('/v1/exams/' + examId + '/hall-tickets/issue')
+    return response.data
+  }
+  async getExamHallTickets(examId: string) {
+    const response = await this.client.get('/v1/exams/' + examId + '/hall-tickets')
+    return response.data
+  }
+  async allocateExamSeats(examId: string, allocations: Array<{ hall_ticket_id: string; room: string; seat_number: string }>) {
+    const response = await this.client.post('/v1/exams/' + examId + '/seating', { allocations })
+    return response.data
+  }
+  async getMyHallTickets() {
+    const response = await this.client.get('/v1/hall-tickets/me')
+    return response.data
+  }
+  async getLinkedStudentHallTickets(studentId: string) {
+    const response = await this.client.get('/v1/hall-tickets/students/' + studentId)
+    return response.data
+  }
+
 }
 
 export const api = new ApiClient()
