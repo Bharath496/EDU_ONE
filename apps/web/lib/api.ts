@@ -399,7 +399,7 @@ class ApiClient {
     const response = await this.client.post(`/v1/attendance/sessions/${sessionId}/lock`)
     return response.data
   }
-  async createInstitutionalExam(payload: { course_id: string; code: string; title: string; exam_type: 'internal' | 'midterm' | 'final' | 'quiz' | 'practical'; start_at: string; end_at: string; max_marks: number }) {
+  async createInstitutionalExam(payload: { course_id: string; code: string; title: string; exam_type: 'internal' | 'midterm' | 'final' | 'quiz' | 'practical'; start_at: string; end_at: string; max_marks: number; weight_percent?: number }) {
     const response = await this.client.post('/v1/exams', payload)
     return response.data
   }
