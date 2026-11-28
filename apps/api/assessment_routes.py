@@ -416,6 +416,40 @@ def create_assignment(
     return _assignment_dict(assignment)
 
 
+@assignment_router.get("/me/submissions")
+def list_my_assignment_submissions(
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+) -> list[dict]:
+    if "Student" not in principal.roles:
+        raise HTTPException(status_code=403, detail="This endpoint is available to student accounts")
+    profile = db.scalar(select(StudentProfile).where(
+        StudentProfile.institution_id == principal.institution.id,
+        StudentProfile.user_id == principal.user.id,
+        StudentProfile.is_active.is_(True),
+    ))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    rows = db.execute(
+        select(AssignmentSubmission, Assignment, AssignmentFile)
+        .join(Assignment, Assignment.id == AssignmentSubmission.assignment_id)
+        .outerjoin(AssignmentFile, AssignmentFile.id == AssignmentSubmission.file_id)
+        .where(
+            AssignmentSubmission.institution_id == principal.institution.id,
+            AssignmentSubmission.student_profile_id == profile.id,
+        )
+        .order_by(AssignmentSubmission.submitted_at.desc())
+    ).all()
+    return [{
+        "id": submission.id, "assignment_id": assignment.id,
+        "assignment_title": assignment.title, "content": submission.content,
+        "status": submission.status, "submitted_at": submission.submitted_at.isoformat(),
+        "marks_obtained": float(submission.marks_obtained) if submission.marks_obtained is not None else None,
+        "feedback": submission.feedback,
+        "file": {"id": file_row.id, "filename": file_row.original_filename, "size_bytes": file_row.size_bytes, "content_type": file_row.content_type} if file_row else None,
+    } for submission, assignment, file_row in rows]
+
+
 @assignment_router.get("/{assignment_id}/submissions")
 def list_assignment_submissions(
     assignment_id: str,
