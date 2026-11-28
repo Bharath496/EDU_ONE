@@ -2,7 +2,7 @@
 
 Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint: `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302`. The complete current-head CI passed on this commit: frontend lint, TypeScript check and production build; API suite (**90 passed**); Alembic migration validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. The dependency security audit also passed for both Python and npm packages.  
+Latest verified code checkpoint: `9c47b7a6e07e118d8a3eefaf1dada1cace6814bd`. The complete current-head CI passed on this commit: frontend lint, TypeScript check and production build; API suite (**90 passed**); Alembic migration validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. The dependency security audit also passed for both Python and npm packages.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -27,7 +27,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Server-side permission map and tenant/ownership/department/class/course scope checks.
 - Student profiles, course catalogue/enrolments, attendance sessions/records/locking, exams, marks/results publication, assignments/submissions/grading.
 - Fee invoices and pending payment requests. Only authorized finance staff can verify/reject a request; a client-provided reference is not proof of payment.
-- Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar, placement opportunity/application endpoints and student/staff leave requests with HR/leadership review.
+- Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar, placement opportunity/application endpoints and student/staff leave requests with HR/leadership review plus verified-parent submission.
 - Audit events for key mutations plus a College Admin-only, institution-scoped audit reader.
 - Missingness-aware student early-support analytics using locked attendance and published marks, with department/class scoping and a human-review disclaimer.
 - Liveness and database-readiness endpoints.
@@ -50,9 +50,9 @@ These are CI results at the named commits, not a claim that every later commit h
 | `68e5f4abca475b2d9a11277834b4151a41a76407` | Full CI passed: frontend lint/typecheck/build; API suite **76 passed**; Alembic migration validation; Compose config; API image build; PostgreSQL + API Compose integration stack reached `/ready` and shut down cleanly |
 | `e8ace3cc364c04102e8dd04518262a1da8e94810` | API suite **77 passed**; migration, Compose config, API image build and PostgreSQL/API integration checks passed |
 | `12be1a86065d2fff0a28b2afca872d0168b7f8a3` | Frontend lint, TypeScript check and production build passed with the live timetable/calendar page included; API and PostgreSQL integration checks also passed |
-| `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302` | Full CI passed: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
+| `42a7ce4c76d6348c2f8fbd00a0ad3bcc2a810302` | Full CI passed: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |\n| `9c47b7a6e07e118d8a3eefaf1dada1cace6814bd` | Full CI passed after parent-linked leave submission and permission-matrix updates: frontend lint/typecheck/build; API suite **90 passed**; nine-migration validation; Compose config; API image build; PostgreSQL/API integration readiness. Python and npm dependency audits also passed. |
 
-The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation and API security headers. The current branch head is the verified code checkpoint above. Review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for subsequent changes.
+The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation and API security headers. The current branch head is the verified code checkpoint above. See [CI run 46193691239](https://github.com/Bharath496/EDU_ONE/actions/runs/46193691239) and [dependency audit run 46193691197](https://github.com/Bharath496/EDU_ONE/actions/runs/46193691197). Review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for subsequent changes.
 
 ## Remaining work before a production pilot
 
@@ -65,7 +65,7 @@ The verified code commit includes the fee-payment row locking, service-worker ca
 - Email/SMS/push notification delivery.
 - Formal academic hierarchy administration for departments, programmes, classes, sections and subject assignments; current HOD/class-advisor scope IDs still need a complete managed hierarchy and review workflow.
 - Additional analytics inputs such as trend history, assignment completion and mentor context; current early-support scoring uses only locked attendance and published exam marks.
-- Complete UI workflows for every staff designation, parent-side leave submission UI, exam hall tickets/seating, institution-configurable grade-point/CGPA calculation, file-based assignment submission and richer student/parent services.
+- Complete UI workflows for every staff designation, exam hall tickets/seating, institution-configurable grade-point/CGPA calculation, file-based assignment submission and richer student/parent services.
 - End-to-end, accessibility, load and independent security testing.
 - Institutional privacy/consent, retention/deletion and data-processing policies.
 
