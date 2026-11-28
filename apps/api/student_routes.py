@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, authorize
 from database import get_db
-from models import AuditEvent, CourseEnrollment, StudentProfile, User
+from models import AcademicClass, AuditEvent, CourseEnrollment, Department, StudentProfile, User
 
 router = APIRouter(prefix="/v1/students", tags=["students"])
 
@@ -216,11 +216,29 @@ def create_student(
     if user is None or "Student" not in {role.role for role in user.roles}:
         raise HTTPException(status_code=422, detail="A valid active student account is required")
 
+    if payload.department_id and db.scalar(select(Department.id).where(
+        Department.id == payload.department_id,
+        Department.institution_id == principal.institution.id,
+        Department.is_active.is_(True),
+    )) is None:
+        raise HTTPException(status_code=422, detail="Department must belong to this institution")
+    class_row = None
+    if payload.class_id:
+        class_row = db.scalar(select(AcademicClass).where(
+            AcademicClass.id == payload.class_id,
+            AcademicClass.institution_id == principal.institution.id,
+            AcademicClass.is_active.is_(True),
+        ))
+        if class_row is None:
+            raise HTTPException(status_code=422, detail="Class must belong to this institution")
+        if payload.department_id and class_row.department_id != payload.department_id:
+            raise HTTPException(status_code=422, detail="Student department must match the selected class")
+    department_id = payload.department_id or (class_row.department_id if class_row else None)
     profile = StudentProfile(
         institution_id=principal.institution.id,
         user_id=user.id,
         registration_number=payload.registration_number.strip().upper(),
-        department_id=payload.department_id,
+        department_id=department_id,
         programme=payload.programme,
         semester=payload.semester,
         class_id=payload.class_id,
@@ -262,6 +280,25 @@ def update_student(
     if profile is None:
         raise HTTPException(status_code=404, detail="Student profile not found")
     changes = payload.model_dump(exclude_unset=True)
+    target_department_id = changes.get("department_id", profile.department_id)
+    target_class_id = changes.get("class_id", profile.class_id)
+    if target_department_id and db.scalar(select(Department.id).where(
+        Department.id == target_department_id,
+        Department.institution_id == principal.institution.id,
+        Department.is_active.is_(True),
+    )) is None:
+        raise HTTPException(status_code=422, detail="Department must belong to this institution")
+    if target_class_id:
+        class_row = db.scalar(select(AcademicClass).where(
+            AcademicClass.id == target_class_id,
+            AcademicClass.institution_id == principal.institution.id,
+            AcademicClass.is_active.is_(True),
+        ))
+        if class_row is None:
+            raise HTTPException(status_code=422, detail="Class must belong to this institution")
+        if target_department_id and class_row.department_id != target_department_id:
+            raise HTTPException(status_code=422, detail="Student department must match the selected class")
+        changes["department_id"] = class_row.department_id
     if "registration_number" in changes and changes["registration_number"] is not None:
         changes["registration_number"] = changes["registration_number"].strip().upper()
     for key, value in changes.items():

@@ -14,11 +14,13 @@ from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, authorize
 from database import get_db
 from models import (
+    AcademicClass,
     AcademicCourse,
     AttendanceRecord,
     AttendanceSession,
     AuditEvent,
     CourseEnrollment,
+    Department,
     StudentProfile,
     User,
 )
@@ -229,12 +231,30 @@ def create_course(
         authorize(principal.access_context, permission="academics.manage", resource_institution_id=principal.institution.id)
     except AuthorizationError as exc:
         raise HTTPException(status_code=403, detail="You cannot create courses") from exc
+    department_id = payload.department_id
+    if department_id and db.scalar(select(Department.id).where(
+        Department.id == department_id,
+        Department.institution_id == principal.institution.id,
+        Department.is_active.is_(True),
+    )) is None:
+        raise HTTPException(status_code=422, detail="Course department must belong to this institution")
+    if payload.class_id:
+        class_row = db.scalar(select(AcademicClass).where(
+            AcademicClass.id == payload.class_id,
+            AcademicClass.institution_id == principal.institution.id,
+            AcademicClass.is_active.is_(True),
+        ))
+        if class_row is None:
+            raise HTTPException(status_code=422, detail="Course class must belong to this institution")
+        if department_id and class_row.department_id != department_id:
+            raise HTTPException(status_code=422, detail="Course department must match the selected class")
+        department_id = class_row.department_id
     course = AcademicCourse(
         institution_id=principal.institution.id,
         code=payload.code.strip().upper(),
         title=payload.title.strip(),
         credits=payload.credits,
-        department_id=payload.department_id,
+        department_id=department_id,
         semester=payload.semester,
         class_id=payload.class_id,
     )

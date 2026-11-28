@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, ROLE_PERMISSIONS, authorize
 from database import get_db
-from models import AcademicCourse, AuditEvent, ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole
+from models import AcademicClass, AcademicCourse, AuditEvent, Department, ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole
 from security import hash_password
 
 router = APIRouter(prefix="/v1", tags=["user-administration"])
@@ -95,6 +95,14 @@ def create_user(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     _require_admin(principal)
+    if "HOD" in payload.roles:
+        department = db.scalar(select(Department).where(
+            Department.id == payload.department_id,
+            Department.institution_id == principal.institution.id,
+            Department.is_active.is_(True),
+        )) if payload.department_id else None
+        if department is None:
+            raise HTTPException(status_code=422, detail="HOD accounts require a department from this institution")
     roles = list(dict.fromkeys(payload.roles))
     if len(roles) != len(payload.roles):
         raise HTTPException(status_code=422, detail="Duplicate role assignments are not allowed")
@@ -164,6 +172,14 @@ def create_staff_assignment(
         raise HTTPException(status_code=422, detail=f"User must have the {expected_role} role for this assignment")
     if not any(payload.permission in ROLE_PERMISSIONS.get(role, frozenset()) for role in roles):
         raise HTTPException(status_code=422, detail="The user's role does not grant this permission")
+    if payload.scope_type == "class":
+        class_row = db.scalar(select(AcademicClass).where(
+            AcademicClass.id == payload.scope_id,
+            AcademicClass.institution_id == principal.institution.id,
+            AcademicClass.is_active.is_(True),
+        ))
+        if class_row is None:
+            raise HTTPException(status_code=422, detail="Class scope must belong to this institution")
     if payload.scope_type == "course":
         course = db.scalar(select(AcademicCourse).where(
             AcademicCourse.id == payload.scope_id, AcademicCourse.institution_id == principal.institution.id,
