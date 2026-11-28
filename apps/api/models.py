@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timezone
 from uuid import uuid4
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, Time, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, JSON, Numeric, String, Text, Time, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -523,3 +523,63 @@ class LeaveRequest(Base):
     review_note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Department(Base):
+    __tablename__ = "departments"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "code", name="uq_department_tenant_code"),
+        UniqueConstraint("institution_id", "id", name="uq_department_tenant_id"),
+        Index("ix_departments_tenant_active", "institution_id", "is_active"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    code: Mapped[str] = mapped_column(String(24), nullable=False)
+    name: Mapped[str] = mapped_column(String(140), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class AcademicProgramme(Base):
+    __tablename__ = "academic_programmes"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "code", name="uq_programme_tenant_code"),
+        UniqueConstraint("institution_id", "id", name="uq_programme_tenant_id"),
+        ForeignKeyConstraint(["institution_id", "department_id"], ["departments.institution_id", "departments.id"], ondelete="RESTRICT", name="fk_programme_tenant_department"),
+        CheckConstraint("duration_semesters >= 1 AND duration_semesters <= 16", name="ck_programme_duration"),
+        Index("ix_programmes_tenant_department", "institution_id", "department_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    department_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    code: Mapped[str] = mapped_column(String(24), nullable=False)
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    award_level: Mapped[str] = mapped_column(String(24), nullable=False, default="UG")
+    duration_semesters: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class AcademicClass(Base):
+    __tablename__ = "academic_classes"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "code", name="uq_class_tenant_code"),
+        UniqueConstraint("institution_id", "id", name="uq_class_tenant_id"),
+        ForeignKeyConstraint(["institution_id", "department_id"], ["departments.institution_id", "departments.id"], ondelete="RESTRICT", name="fk_class_tenant_department"),
+        ForeignKeyConstraint(["institution_id", "programme_id"], ["academic_programmes.institution_id", "academic_programmes.id"], ondelete="RESTRICT", name="fk_class_tenant_programme"),
+        CheckConstraint("semester >= 1 AND semester <= 12", name="ck_class_semester"),
+        Index("ix_classes_tenant_department_semester", "institution_id", "department_id", "semester"),
+        Index("ix_classes_tenant_advisor", "institution_id", "advisor_user_id"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    department_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    programme_id: Mapped[str | None] = mapped_column(String(36))
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    academic_year: Mapped[str] = mapped_column(String(20), nullable=False)
+    semester: Mapped[int] = mapped_column(Integer, nullable=False)
+    section: Mapped[str | None] = mapped_column(String(12))
+    advisor_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
