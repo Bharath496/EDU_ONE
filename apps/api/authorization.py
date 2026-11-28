@@ -50,12 +50,12 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "students.read", "faculty.read", "academics.read", "attendance.read",
         "attendance.write", "exams.read", "marks.read", "marks.write",
         "assignments.read", "assignments.manage", "reports.read", "notices.publish",
-        "leave.create", "leave.read.own",
+        "leave.create", "leave.read.own", "leave.review",
     }),
     "Class Advisor": frozenset({
         "academics.read",         "students.read", "attendance.read", "attendance.write", "marks.read",
         "assignments.read", "exams.read", "reports.read", "notices.publish",
-        "leave.create", "leave.read.own",
+        "leave.create", "leave.read.own", "leave.review",
     }),
     "Faculty": frozenset({
         "academics.read", "students.read", "attendance.read", "attendance.write",

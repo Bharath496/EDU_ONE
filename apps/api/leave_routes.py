@@ -81,6 +81,14 @@ def list_leave_requests(principal: Annotated[AuthPrincipal, Depends(get_current_
     elif "Parent" in principal.roles:
         linked = select(ParentStudentLink.student_profile_id).where(ParentStudentLink.institution_id == principal.institution.id, ParentStudentLink.parent_user_id == principal.user.id, ParentStudentLink.is_verified.is_(True))
         query = query.where(LeaveRequest.student_profile_id.in_(linked))
+    elif "HOD" in principal.roles:
+        department_ids = {scope_id for scope_type, scope_id, permission in principal.access_context.assignments if scope_type == "department" and permission == "leave.review"}
+        scoped_students = select(StudentProfile.id).where(StudentProfile.institution_id == principal.institution.id, StudentProfile.department_id.in_(department_ids))
+        query = query.where(LeaveRequest.student_profile_id.in_(scoped_students)) if department_ids else query.where(LeaveRequest.id == "__no_scope__")
+    elif "Class Advisor" in principal.roles:
+        class_ids = {scope_id for scope_type, scope_id, permission in principal.access_context.assignments if scope_type == "class" and permission == "leave.review"}
+        scoped_students = select(StudentProfile.id).where(StudentProfile.institution_id == principal.institution.id, StudentProfile.class_id.in_(class_ids))
+        query = query.where(LeaveRequest.student_profile_id.in_(scoped_students)) if class_ids else query.where(LeaveRequest.id == "__no_scope__")
     else:
         query = query.where(LeaveRequest.requester_user_id == principal.user.id)
     rows = db.scalars(query.order_by(LeaveRequest.created_at.desc())).all()
@@ -93,8 +101,25 @@ def decide_leave_request(leave_id: str, payload: LeaveDecisionPayload, principal
         raise HTTPException(status_code=404, detail="Leave request not found")
     if item.requester_user_id == principal.user.id:
         raise HTTPException(status_code=403, detail="You cannot review your own leave request")
+    scope_type = scope_id = None
+    if item.student_profile_id:
+        profile = db.scalar(select(StudentProfile).where(
+            StudentProfile.id == item.student_profile_id,
+            StudentProfile.institution_id == principal.institution.id,
+        ))
+        if profile:
+            if "HOD" in principal.roles:
+                scope_type, scope_id = "department", profile.department_id
+            elif "Class Advisor" in principal.roles:
+                scope_type, scope_id = "class", profile.class_id
     try:
-        authorize(principal.access_context, permission="leave.review", resource_institution_id=item.institution_id)
+        authorize(
+            principal.access_context,
+            permission="leave.review",
+            resource_institution_id=item.institution_id,
+            scope_type=scope_type,
+            scope_id=scope_id,
+        )
     except AuthorizationError as exc:
         raise HTTPException(status_code=403, detail="You are not authorized to review leave requests") from exc
     if item.status != "pending":

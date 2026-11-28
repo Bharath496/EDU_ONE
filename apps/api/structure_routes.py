@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from auth_routes import AuthPrincipal, get_current_principal
-from authorization import AuthorizationError, authorize
+from authorization import AuthorizationError, ROLE_PERMISSIONS, authorize
 from database import get_db
-from models import AcademicClass, AcademicProgramme, AuditEvent, Department, User
+from models import AcademicClass, AcademicProgramme, AuditEvent, Department, StaffAssignment, User
 
 router = APIRouter(prefix="/v1/structure", tags=["academic-structure"])
 
@@ -139,6 +139,17 @@ def create_class(payload: ClassPayload, principal: Annotated[AuthPrincipal, Depe
     db.add(row)
     try:
         db.flush()
+        if row.advisor_user_id:
+            db.add_all([
+                StaffAssignment(
+                    institution_id=principal.institution.id,
+                    user_id=row.advisor_user_id,
+                    scope_type="class",
+                    scope_id=row.id,
+                    permission=permission,
+                )
+                for permission in ROLE_PERMISSIONS.get("Class Advisor", frozenset())
+            ])
         db.add(AuditEvent(institution_id=principal.institution.id, actor_user_id=principal.user.id, action="academics.class.created", resource_type="academic_class", resource_id=row.id, details={"department_id": department.id, "programme_id": payload.programme_id}))
         db.commit()
     except IntegrityError as exc:
