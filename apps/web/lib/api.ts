@@ -95,6 +95,11 @@ class ApiClient {
     return response.data
   }
 
+  async getRegistrationOptions(institutionCode: string) {
+    const response = await axios.get(`${API_BASE_URL}/v1/auth/registration-options`, { params: { institution_code: institutionCode }, timeout: 15000 })
+    return response.data
+  }
+
   async getRegistrationRequests(status: 'pending' | 'approved' | 'rejected' | 'all' = 'pending') {
     const response = await this.client.get('/v1/auth/registrations', { params: { status_filter: status } })
     return response.data
