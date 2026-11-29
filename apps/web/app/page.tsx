@@ -80,13 +80,13 @@ const FEATURES = [
 
 export default function HomePage() {
   const router = useRouter()
-  const { setAuth, isAuthenticated, isLoading } = useAuthStore()
+  const { setAuth, user, token, isAuthenticated, isLoading } = useAuthStore()
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
-      router.replace('/dashboard')
+      router.replace(token && token !== 'demo-session' ? '/institutional' : '/dashboard')
     }
-  }, [isAuthenticated, isLoading, router])
+  }, [isAuthenticated, isLoading, router, token, user])
 
   const enterDemo = (account: (typeof DEMO_ROLES)[number]) => {
     const session = {
