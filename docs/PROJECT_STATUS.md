@@ -24,7 +24,10 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Role-specific registration: Student accounts receive a StudentProfile only after approval; HOD requests are department-bound; Class Advisor approval assigns the requested class and scoped permissions; Parent requests create an unverified student link that must be checked by an administrator before student records are visible.
 - Public registration options load active institution departments, programmes and classes without exposing private account data. A persistent per-client rate limit allows 20 signup attempts per hour and stores only a keyed IP hash, not raw IP addresses.
 - Administrator review UI displays role-specific details, approves/rejects requests, and separately verifies parent/student relationships; registration decisions are audit logged.
-- Seventeen Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating and private assignment files.
+- College Admin user-management UI can assign Faculty to course scopes and Class Advisors to class scopes. Assignment creation is idempotent and prevents a second advisor from taking an occupied class.
+- Scoped RBAC now applies scope checks only to data permissions; self-service leave permissions and explicitly institution-wide grants are not accidentally blocked by a role's general scope type.
+- The static GitHub Pages portfolio disables institutional sign-in/registration because it has no backend. The connected local-server build enables those entry points.
+- Eighteen Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating and private assignment files.
 - Password hashing with PBKDF2-HMAC-SHA256 and per-password salts.
 - Short-lived signed access tokens and database-stored hashed refresh tokens with rotation/revocation.
 - HttpOnly refresh-cookie settings and trusted-origin checks for login, public registration, refresh and logout.
@@ -42,7 +45,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Grading policy configuration UI, exam-weight entry and student GPA/CGPA display, plus verified-parent GPA access for linked students.
 - Hall-ticket eligibility policy, Exam Cell ticket register and seating UI, and student/verified-parent hall-ticket views.
 - Private assignment file workflow: 10 MB limit, extension/signature validation, DOCX/XLSX/PPTX archive checks, SHA-256 metadata, tenant-private disk storage, owner/verified-parent/assigned-faculty downloads, student submission history and faculty attachment review. Docker Compose persists uploads in a separate named volume.
-- CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration, API container build and PostgreSQL/API integration readiness.
+- CI for frontend lint/typecheck/build, the full API test suite, migration validation, Compose configuration, API container build, PostgreSQL/API integration readiness and Windows PowerShell script parsing.
 - Dependabot update configuration for npm, Python and GitHub Actions; scheduled npm and pip security audits. The current audit run reports no known vulnerabilities in the pinned dependency sets.
 - Service worker restricted to public static assets; navigation and API/dynamic responses are not cached.
 - Demo dashboard and learner module views (alerts, assignments, attendance, fees and marks) use explicit stable fixture IDs rather than display-name matching or a fallback to the first student.
@@ -106,3 +109,4 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - Fixed the local startup script, made the Next.js output mode server-capable on the laptop while retaining static export for GitHub Pages, and resolve the API host from the browser hostname so refresh cookies remain same-site on both localhost and same-Wi-Fi devices.
 - Added Windows PowerShell syntax validation to CI and hardened local backup output checks.
 - The current branch changes have not yet been certified by the final CI run or executed on the user's laptop. Local Docker/PowerShell/browser testing, backup restoration and real-device layout verification remain outstanding.
+
