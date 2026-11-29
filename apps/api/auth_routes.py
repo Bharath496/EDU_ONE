@@ -312,7 +312,7 @@ PUBLIC_REGISTRATION_ROLES = (
 class RegistrationPayload(BaseModel):
     institution_code: str = Field(min_length=2, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=12, max_length=1024)
     requested_role: str = Field(min_length=2, max_length=60)
     department_id: str | None = None
