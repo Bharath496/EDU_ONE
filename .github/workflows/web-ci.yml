@@ -37,6 +37,27 @@ jobs:
       - name: Build
         run: npm run build:web
 
+      - name: Validate local Next.js server build and signup route
+        working-directory: apps/web
+        env:
+          GITHUB_ACTIONS: "false"
+          NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED: "true"
+        run: |
+          npm run build
+          npm run start -- --hostname 127.0.0.1 > next-start.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --location http://127.0.0.1:3000/auth/sign-up > /tmp/eduone-signup.html; then
+              if grep -q "Create your account" /tmp/eduone-signup.html; then
+                exit 0
+              fi
+            fi
+            sleep 2
+          done
+          cat next-start.log
+          exit 1
+
   api:
     runs-on: ubuntu-latest
     steps:
