@@ -37,6 +37,8 @@ After API readiness:
 Enter a unique 12+ character password. Bootstrap refuses to add an administrator if the institution already has users. 
 Sign in at http://localhost:3000/auth/sign-in.
 
+The GitHub Pages portfolio remains static and does not host the institutional API/database. Its institutional sign-in and registration actions are intentionally disabled. The local startup script enables those actions only in the connected local build and resolves the API on the same hostname used by the browser, so refresh cookies work on both localhost and same-Wi-Fi devices.
+
 ## Public account registration and approvals
 
 Share the registration page with people who should request an institutional account:
@@ -48,7 +50,7 @@ Give registrants the institution code created above. They choose one requested p
 
 After sign-in as the College Admin, open **Registration approvals** in the institutional workspace. Approve or reject each request. Approval creates the account and the relevant student profile or scoped role assignment. Parent accounts can sign in after approval, but student records remain hidden until the separate parent relationship verification is completed on the same page. Approved users return to the sign-in page and use the same institution code, email and password on future visits.
 
-The registration endpoint limits each client IP to 20 attempts per hour and stores only a keyed hash of the IP for that limit. The approvals page is the administrator's in-app inbox; email notifications are not configured.
+The registration endpoint limits each client IP to 20 attempts per hour and stores only a keyed hash of the IP for that limit. Public parent signup does not reveal whether a student registration number exists; the institution resolves it during review. The approvals page is the administrator's in-app inbox; email notifications are not configured.
 
 ## Development mode
 For hot reload:
