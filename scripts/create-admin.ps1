@@ -1,0 +1,7 @@
+param([Parameter(Mandatory=$true)][string]$InstitutionName,[Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9_-]{2,40}$')][string]$InstitutionCode,[Parameter(Mandatory=$true)][string]$AdminName,[Parameter(Mandatory=$true)][string]$AdminEmail)
+$ErrorActionPreference="Stop";Set-Location (Resolve-Path (Join-Path $PSScriptRoot ".."));$secure=Read-Host "Administrator password (12+ characters)" -AsSecureString;$ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try{$password=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
+if($password.Length -lt 12){throw "Password must contain at least 12 characters."}
+$env:BOOTSTRAP_CONFIRM="YES";$env:BOOTSTRAP_INSTITUTION_NAME=$InstitutionName;$env:BOOTSTRAP_INSTITUTION_CODE=$InstitutionCode.ToUpperInvariant();$env:BOOTSTRAP_ADMIN_NAME=$AdminName;$env:BOOTSTRAP_ADMIN_EMAIL=$AdminEmail.ToLowerInvariant();$env:BOOTSTRAP_ADMIN_PASSWORD=$password
+try{docker compose run --rm --no-deps api python bootstrap_admin.py;if($LASTEXITCODE -ne 0){throw "Bootstrap failed; check whether an administrator already exists."}}finally{Remove-Item Env:BOOTSTRAP_CONFIRM,Env:BOOTSTRAP_INSTITUTION_NAME,Env:BOOTSTRAP_INSTITUTION_CODE,Env:BOOTSTRAP_ADMIN_NAME,Env:BOOTSTRAP_ADMIN_EMAIL,Env:BOOTSTRAP_ADMIN_PASSWORD -ErrorAction SilentlyContinue;$password=$null}
+Write-Host "Initial administrator created. Sign in at http://localhost:3000/auth/sign-in"
