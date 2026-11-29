@@ -81,6 +81,7 @@ const FEATURES = [
 export default function HomePage() {
   const router = useRouter()
   const { setAuth, user, token, isAuthenticated, isLoading } = useAuthStore()
+  const institutionalApiEnabled = process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED === 'true'
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -139,21 +140,21 @@ export default function HomePage() {
                 The core workflows share one persisted local data layer, so actions actually affect the rest of the app.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Button
+                {institutionalApiEnabled && <Button
                   onClick={() => router.push('/auth/sign-in')}
                   className="gap-2 bg-white text-slate-950 hover:bg-slate-100"
                 >
                   Institution sign in
                   <ArrowRight className="h-4 w-4" />
-                </Button>
-                <Button
+                </Button>}
+                {institutionalApiEnabled && <Button
                   variant="outline"
                   onClick={() => router.push('/auth/sign-up')}
                   className="border-indigo-300/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/25"
                 >
                   Request institutional access
                   <ArrowRight className="h-4 w-4" />
-                </Button>
+                </Button>}
                 <Button
                   variant="outline"
                   onClick={() => document.getElementById('quick-access')?.scrollIntoView({ behavior: 'smooth' })}
@@ -162,6 +163,7 @@ export default function HomePage() {
                   Quick role access
                 </Button>
               </div>
+              {!institutionalApiEnabled && <p className="mt-4 max-w-xl text-sm text-amber-200">Institutional sign-in and registration are available when the connected local server is running. This hosted page is the browser-local demo.</p>}
               <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-300">
                 {['₹0 required service cost', 'Local-first demo data', 'Role-based navigation', 'Automated CI checks'].map((item) => (
                   <span key={item} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5">{item}</span>
