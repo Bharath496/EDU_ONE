@@ -20,11 +20,15 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 ## Implemented foundation
 
 - Institution, user, role, student profile, parent/student link, staff assignment, session, audit-event and tenant-owned academic hierarchy models (Department, AcademicProgramme and AcademicClass).
-- Thirteen Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating and private assignment files.
+- Public institutional self-registration with a server allowlist of non-platform roles, institution-code validation, email/password validation, database-backed pending/rejected/approved states, College Admin-only review, and immutable role grants after approval.
+- Role-specific registration: Student accounts receive a StudentProfile only after approval; HOD requests are department-bound; Class Advisor approval assigns the requested class and scoped permissions; Parent requests create an unverified student link that must be checked by an administrator before student records are visible.
+- Public registration options load active institution departments, programmes and classes without exposing private account data. A persistent per-client rate limit allows 20 signup attempts per hour and stores only a keyed IP hash, not raw IP addresses.
+- Administrator review UI displays role-specific details, approves/rejects requests, and separately verifies parent/student relationships; registration decisions are audit logged.
+- Seventeen Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating and private assignment files.
 - Password hashing with PBKDF2-HMAC-SHA256 and per-password salts.
 - Short-lived signed access tokens and database-stored hashed refresh tokens with rotation/revocation.
-- HttpOnly refresh cookie settings and trusted-origin checks for refresh/logout.
-- Server-side permission map and tenant/ownership/department/class/course scope checks. HODs are tied to valid departments; class advisors receive class-scoped grants from managed class assignments.
+- HttpOnly refresh-cookie settings and trusted-origin checks for login, public registration, refresh and logout.
+- Server-side permission map and tenant/ownership/department/class/course scope checks. HODs are tied to valid departments; Class Advisors receive class-scoped grants only for the class approved by the institution administrator.
 - Student profiles, course catalogue/enrolments, attendance sessions/records/locking, exams with course assessment weights, marks/results publication, assignments/submissions/grading and private assignment-file upload/download.
 - Institution-configurable grading bands and live credit-weighted SGPA/CGPA calculations. No GPA is calculated until the institution defines its official grade-point mapping and all enrolled course assessment weights have published results.
 - Configurable exam eligibility policy, hall-ticket issue/recheck, attendance and fee holds, room/seat allocation, and student/verified-parent ticket views. No attendance threshold or fee-clearance rule is assumed; the institution must configure it.
@@ -68,7 +72,7 @@ The verified code commit includes the fee-payment row locking, service-worker ca
 
 ## Remaining work before a production pilot
 
-- Invitation delivery, password reset, account recovery, MFA and persistent login throttling/lockout.
+- Invitation delivery, email verification, password reset, account recovery, MFA and persistent login throttling/lockout. Public signup throttling is implemented; sign-in throttling is still required.
 - Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
 - Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
 - Same-site frontend/API deployment configuration for refresh-cookie reliability.
@@ -92,3 +96,13 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - Updated the institutional workspace header so its role-specific navigation links become a horizontally scrollable, non-wrapping strip on narrow screens rather than overflowing the viewport.
 - Corrected the API client's expired-session redirect to the actual institutional sign-in route (/auth/sign-in).
 - These latest script and UI changes have been committed to know-envi-rebuild and read back from GitHub. They have **not** been executed on the user's Windows laptop in this session; PowerShell behavior, Docker startup, browser layouts on actual devices and backup restoration still require local verification. The prior CI checkpoint above does not certify these later commits.
+
+
+## Role-aware registration and local-server corrections — 29 November 2026
+
+- Added role-aware public registration for Student, Parent, Faculty, HOD, Class Advisor and supported institutional staff positions. Platform-level and College Admin roles cannot be self-requested.
+- Approval creates the appropriate student profile or class-scoped assignment. Parent/student links remain unverified until an administrator checks them.
+- Added a public academic-options endpoint, database-backed signup rate limiting, parent-link verification UI, readable reviewer details, and regression tests.
+- Fixed the local startup script, made the Next.js output mode server-capable on the laptop while retaining static export for GitHub Pages, and resolve the API host from the browser hostname so refresh cookies remain same-site on both localhost and same-Wi-Fi devices.
+- Added Windows PowerShell syntax validation to CI and hardened local backup output checks.
+- The current branch changes have not yet been certified by the final CI run or executed on the user's laptop. Local Docker/PowerShell/browser testing, backup restoration and real-device layout verification remain outstanding.
