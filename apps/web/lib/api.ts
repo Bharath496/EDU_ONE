@@ -43,7 +43,7 @@ class ApiClient {
             return this.client(originalRequest)
           } catch (refreshError) {
             this.clearAuth()
-            window.location.href = '/login'
+            window.location.href = '/auth/sign-in'
             return Promise.reject(refreshError)
           }
         }
