@@ -86,3 +86,30 @@ def test_college_admin_cannot_use_platform_permissions() -> None:
     context = AccessContext("admin-1", "college-a", frozenset({"College Admin"}))
     with pytest.raises(AuthorizationError):
         authorize(context, permission="platform.manage", resource_institution_id="college-a")
+
+
+
+def test_faculty_library_permission_is_not_blocked_by_course_scope() -> None:
+    context = AccessContext("faculty-user", "college-a", frozenset({"Faculty"}))
+    authorize(context, permission="library.read", resource_institution_id="college-a")
+
+
+def test_hod_self_service_leave_permission_does_not_need_department_scope() -> None:
+    context = AccessContext("hod-user", "college-a", frozenset({"HOD"}))
+    authorize(context, permission="leave.create", resource_institution_id="college-a")
+
+
+def test_hod_leave_review_still_requires_department_scope() -> None:
+    context = AccessContext(
+        "hod-user", "college-a", frozenset({"HOD"}),
+        assignments=frozenset({("department", "dept-a", "leave.review")}),
+    )
+    authorize(
+        context, permission="leave.review", resource_institution_id="college-a",
+        scope_type="department", scope_id="dept-a",
+    )
+    with pytest.raises(AuthorizationError, match="No matching"):
+        authorize(
+            context, permission="leave.review", resource_institution_id="college-a",
+            scope_type="department", scope_id="dept-b",
+        )
