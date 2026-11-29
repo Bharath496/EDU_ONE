@@ -90,7 +90,7 @@ class ApiClient {
     }
   }
 
-  async registerInstitutionalAccount(payload: { institution_code: string; full_name: string; email: string; password: string; requested_role: string }) {
+  async registerInstitutionalAccount(payload: { institution_code: string; full_name: string; email: string; password: string; requested_role: string; department_id?: string; class_id?: string; registration_number?: string; programme?: string; semester?: number; parent_student_registration_number?: string; relationship_label?: string }) {
     const response = await axios.post(`${API_BASE_URL}/v1/auth/register`, payload, { timeout: 20000 })
     return response.data
   }
