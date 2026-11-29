@@ -452,4 +452,4 @@ def decide_registration(
     db.commit()
     return _registration_dict(row)
 
-\n
+
