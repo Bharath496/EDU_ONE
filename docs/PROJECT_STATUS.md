@@ -84,3 +84,11 @@ The verified code commit includes the fee-payment row locking, service-worker ca
 ## Safety decision
 
 Do not load real student, parent, staff, attendance, examination or financial records into the hosted demo or treat the repository as a production college ERP yet. Do not enable `EDUONE_DEMO_MODE` on a public API. The current work is a materially stronger development foundation, but external services, deployment controls and independent verification remain necessary.
+
+## Local laptop hosting and responsive navigation — 29 November 2026
+
+- Added Windows PowerShell helpers to start the local PostgreSQL/API stack and Next.js web server, create the first College Admin, stop services without deleting data, and export local database/private-upload backups.
+- Added Windows laptop-hosting documentation covering same-Wi-Fi access, local secrets, firewall scope, troubleshooting and data-preservation warnings.
+- Updated the institutional workspace header so its role-specific navigation links become a horizontally scrollable, non-wrapping strip on narrow screens rather than overflowing the viewport.
+- Corrected the API client's expired-session redirect to the actual institutional sign-in route (/auth/sign-in).
+- These latest script and UI changes have been committed to know-envi-rebuild and read back from GitHub. They have **not** been executed on the user's Windows laptop in this session; PowerShell behavior, Docker startup, browser layouts on actual devices and backup restoration still require local verification. The prior CI checkpoint above does not certify these later commits.
