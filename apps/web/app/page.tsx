@@ -148,6 +148,14 @@ export default function HomePage() {
                 </Button>
                 <Button
                   variant="outline"
+                  onClick={() => router.push('/auth/sign-up')}
+                  className="border-indigo-300/40 bg-indigo-500/15 text-indigo-100 hover:bg-indigo-500/25"
+                >
+                  Request institutional access
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
                   onClick={() => document.getElementById('quick-access')?.scrollIntoView({ behavior: 'smooth' })}
                   className="border-white/20 bg-white/5 text-white hover:bg-white/10"
                 >
