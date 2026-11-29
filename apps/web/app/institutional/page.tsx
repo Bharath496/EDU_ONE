@@ -108,10 +108,10 @@ export default function InstitutionalWorkspacePage() {
   return (
     <main className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div><p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Institutional workspace</p><h1 className="mt-1 text-xl font-bold text-slate-950">{user?.collegeName || 'EDU_ONE'}</h1><p className="mt-1 text-sm text-slate-500">{user?.name} · {user?.role}</p></div>
-          <div className="flex items-center gap-2">
-            {["College Admin", "Exam Cell", "Student", "Parent"].includes(user?.role || "") && <Link href="/institutional/hall-tickets" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hall tickets</Link>}
+          <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 lg:w-auto lg:flex-wrap lg:justify-end">
+            {["College Admin", "Exam Cell", "Student", "Parent"].includes(user?.role || "") && <Link href="/institutional/hall-tickets" className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Hall tickets</Link>}
             {["HR", "College Admin"].includes(user?.role || "") && <Link href="/institutional/hr" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">HR & Staff</Link>}
             {user?.role === "College Admin" && <Link href="/institutional/grading" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Grading policy</Link>}
             {["College Admin", "Principal", "Vice Principal", "HOD", "Class Advisor"].includes(user?.role || "") && <Link href="/institutional/structure" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Academic structure</Link>}
@@ -127,7 +127,7 @@ export default function InstitutionalWorkspacePage() {
             {['Student', 'Parent', 'Faculty', 'Exam Cell', 'College Admin', 'HOD', 'Class Advisor'].includes(user?.role || '') && <Link href="/institutional/academics" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Academics</Link>}
             {['College Admin', 'Principal', 'Vice Principal', 'HOD', 'Class Advisor', 'Exam Cell', 'Placement Officer', 'Admissions'].includes(user?.role || '') && <Link href="/institutional/analytics" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Student analytics</Link>}
             {['Faculty', 'College Admin', 'HOD', 'Class Advisor'].includes(user?.role || '') && <Link href="/institutional/attendance" className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Mark attendance</Link>}
-            <Button variant="outline" onClick={signOut} className="gap-2"><LogOut className="h-4 w-4" /> Sign out</Button>
+            <Button variant="outline" onClick={signOut} className="shrink-0 gap-2"><LogOut className="h-4 w-4" /> Sign out</Button>
           </div>
         </div>
       </header>
