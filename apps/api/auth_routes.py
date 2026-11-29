@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AcademicClass, AcademicProgramme, AuthSession, Department, Institution, ParentStudentLink, RegistrationAttempt, RegistrationRequest, StaffAssignment, StudentProfile, User, UserRole, AuditEvent
+from models import AcademicClass, AcademicProgramme, AuthLoginAttempt, AuthSession, Department, Institution, ParentStudentLink, RegistrationAttempt, RegistrationRequest, StaffAssignment, StudentProfile, User, UserRole, AuditEvent
 from authorization import AccessContext, ROLE_PERMISSIONS, AuthorizationError, authorize
 from security import (
     create_access_token,
@@ -173,6 +173,38 @@ def get_current_principal(
     )
 
 
+def _consume_login_attempt(request: Request, payload: LoginPayload, db: Session) -> tuple[str, str]:
+    """Throttle repeated sign-in attempts using keyed hashes, never raw IP/email values."""
+    client_ip = request.client.host if request.client else "unknown"
+    secret = os.getenv("AUTH_RATE_LIMIT_SECRET") or os.getenv("JWT_SECRET_KEY", "")
+    if len(secret.encode("utf-8")) < 32:
+        raise RuntimeError("A 32-byte JWT_SECRET_KEY is required for sign-in rate limiting")
+    key = secret.encode("utf-8")
+    ip_hash = hmac.new(key, ("login-ip:" + client_ip).encode("utf-8"), hashlib.sha256).hexdigest()
+    account_key = "login-account:" + client_ip + ":" + payload.institution_code.strip().upper() + ":" + payload.email.strip().lower()
+    account_hash = hmac.new(key, account_key.encode("utf-8"), hashlib.sha256).hexdigest()
+    now = datetime.now(timezone.utc)
+    db.execute(delete(AuthLoginAttempt).where(AuthLoginAttempt.created_at < now - timedelta(hours=24)))
+    ip_attempts = db.scalar(select(func.count()).select_from(AuthLoginAttempt).where(
+        AuthLoginAttempt.ip_hash == ip_hash,
+        AuthLoginAttempt.created_at >= now - timedelta(minutes=15),
+    )) or 0
+    account_attempts = db.scalar(select(func.count()).select_from(AuthLoginAttempt).where(
+        AuthLoginAttempt.account_hash == account_hash,
+        AuthLoginAttempt.created_at >= now - timedelta(minutes=15),
+    )) or 0
+    if ip_attempts >= 120 or account_attempts >= 10:
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many sign-in attempts. Wait 15 minutes before trying again.",
+            headers={"Retry-After": "900"},
+        )
+    db.add(AuthLoginAttempt(ip_hash=ip_hash, account_hash=account_hash, created_at=now))
+    db.commit()
+    return ip_hash, account_hash
+
+
 @router.post("/login")
 def login(
     payload: LoginPayload,
@@ -181,6 +213,7 @@ def login(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     _require_trusted_origin(request)
+    _ip_attempt_hash, account_attempt_hash = _consume_login_attempt(request, payload, db)
     institution = db.scalar(select(Institution).where(Institution.code == payload.institution_code.strip().upper()))
     user = None
     if institution is not None and institution.is_active:
@@ -202,6 +235,7 @@ def login(
     roles = _user_roles(user)
     if not roles:
         raise HTTPException(status_code=403, detail="No active role is assigned")
+    db.execute(delete(AuthLoginAttempt).where(AuthLoginAttempt.account_hash == account_attempt_hash))
     refresh_token = create_refresh_token()
     _new_session(db, user, refresh_token)
     db.commit()
