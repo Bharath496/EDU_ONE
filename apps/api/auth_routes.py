@@ -185,6 +185,14 @@ def login(
             User.institution_id == institution.id,
             User.email == payload.email.strip().lower(),
         ))
+    if user is None:
+        pending = db.scalar(select(RegistrationRequest).where(
+            RegistrationRequest.institution_id == institution.id if institution is not None else RegistrationRequest.institution_id == "",
+            RegistrationRequest.email == payload.email.strip().lower(),
+            RegistrationRequest.status == "pending",
+        )) if institution is not None else None
+        if pending is not None and verify_password(payload.password, pending.password_hash):
+            raise HTTPException(status_code=403, detail="Your registration is awaiting administrator approval")
     if user is None or not user.is_active or user.is_locked or not verify_password(payload.password, user.password_hash):
         # Do not reveal whether the institution, email, or password was incorrect.
         raise HTTPException(status_code=401, detail="Invalid institution code, email, or password")
@@ -295,7 +303,7 @@ from authorization import AuthorizationError, authorize
 from security import hash_password
 
 PUBLIC_REGISTRATION_ROLES = (
-    "Student", "Parent", "Faculty", "HOD", "Class Advisor", "Principal",
+    "Student", "Parent", "Faculty", "Principal",
     "Vice Principal", "Exam Cell", "Accounts", "Librarian",
     "Placement Officer", "HR", "Admissions", "Hostel Warden",
     "Transport Coordinator", "Support Staff", "Staff",
