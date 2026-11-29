@@ -5,7 +5,7 @@ const basePath = isGithubPages ? `/${repositoryName}` : ''
 
 const nextConfig = {
   reactStrictMode: true,
-  output: 'export',
+  output: isGithubPages ? 'export' : undefined,
   trailingSlash: true,
   basePath,
   assetPrefix: basePath || undefined,
