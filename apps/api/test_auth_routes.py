@@ -37,6 +37,15 @@ def auth_client(monkeypatch: pytest.MonkeyPatch):
         db.add(user)
         db.flush()
         db.add(UserRole(user_id=user.id, role="Student"))
+        admin = User(
+            institution_id=college.id,
+            email="admin@example.edu",
+            full_name="Test Administrator",
+            password_hash=hash_password("admin-password-strong"),
+        )
+        db.add(admin)
+        db.flush()
+        db.add(UserRole(user_id=admin.id, role="College Admin"))
         db.commit()
         user_id = user.id
 
@@ -161,7 +170,8 @@ def test_public_registration_stays_pending_and_cannot_login(auth_client) -> None
         "email": "new.student@example.edu",
         "password": "new-password-strong",
     })
-    assert login.status_code == 401
+    assert login.status_code == 403
+    assert login.json()["detail"] == "Your registration is awaiting administrator approval"
 
 
 def test_registration_rejects_privileged_or_unknown_role(auth_client) -> None:
