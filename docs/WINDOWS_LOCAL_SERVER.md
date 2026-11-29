@@ -34,7 +34,21 @@ After API readiness:
 .\scripts\create-admin.ps1 -InstitutionName "Your Institution" -InstitutionCode "YOURCOLLEGE01" -AdminName "Institution Administrator" -AdminEmail "admin@example.edu"
 ```
 
-Enter a unique 12+ character password. Bootstrap refuses to add an administrator if the institution already has users. Sign in at http://localhost:3000/auth/sign-in.
+Enter a unique 12+ character password. Bootstrap refuses to add an administrator if the institution already has users. 
+Sign in at http://localhost:3000/auth/sign-in.
+
+## Public account registration and approvals
+
+Share the registration page with people who should request an institutional account:
+
+- Laptop: http://localhost:3000/auth/sign-up
+- Same-Wi-Fi devices: use the laptop LAN address printed by the startup script, followed by `/auth/sign-up`.
+
+Give registrants the institution code created above. They choose one requested position; they do not receive access just by submitting the form. Student requests require department, college registration number and semester. HOD requests require a department. Class Advisor requests require a class/section. Parent requests require the student's college registration number and create a relationship that remains unverified until an administrator checks it.
+
+After sign-in as the College Admin, open **Registration approvals** in the institutional workspace. Approve or reject each request. Approval creates the account and the relevant student profile or scoped role assignment. Parent accounts can sign in after approval, but student records remain hidden until the separate parent relationship verification is completed on the same page. Approved users return to the sign-in page and use the same institution code, email and password on future visits.
+
+The registration endpoint limits each client IP to 20 attempts per hour and stores only a keyed hash of the IP for that limit. The approvals page is the administrator's in-app inbox; email notifications are not configured.
 
 ## Development mode
 For hot reload:
