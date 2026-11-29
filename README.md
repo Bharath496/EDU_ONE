@@ -247,7 +247,7 @@ The institutional API includes:
 - timetable, academic calendar and placement opportunities
 - audit events and database readiness checks
 
-PostgreSQL schema changes are managed with Alembic. The API can be run locally with Docker Compose; see [Local development](docs/LOCAL_DEVELOPMENT.md).
+PostgreSQL schema changes are managed with Alembic. The API can be run locally with Docker Compose; see [Local development](docs/LOCAL_DEVELOPMENT.md). For a Windows laptop-hosted setup (website, API, PostgreSQL and same-Wi-Fi mobile access), see [Windows local server](docs/WINDOWS_LOCAL_SERVER.md) and the PowerShell scripts in `scripts/`.
 
 The fee workflow does not process money. A submitted UPI/bank/cash reference remains pending until authorized Accounts staff verify it. Payment gateway checkout, signed webhooks and reconciliation are not configured. Password reset email, MFA, login throttling, secure document storage, external notifications and a production deployment are also outstanding.
 
