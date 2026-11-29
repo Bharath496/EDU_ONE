@@ -18,9 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isLoading || !isAuthenticated || !token) return
     const isDemoRoute = pathname === '/dashboard' || pathname.startsWith('/modules/') || pathname.startsWith('/admin/')
-    const isInstitutionalRoute = pathname === '/institutional' || pathname.startsWith('/institutional/')
     if (token !== 'demo-session' && isDemoRoute) router.replace('/institutional')
-    if (token === 'demo-session' && isInstitutionalRoute) router.replace('/dashboard')
   }, [isAuthenticated, isLoading, pathname, router, token])
 
   return <><PwaRegister />{children}</>
