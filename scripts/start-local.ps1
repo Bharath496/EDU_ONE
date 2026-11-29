@@ -46,10 +46,11 @@ if ($envText -notmatch '(?m)^JWT_SECRET_KEY=\S+' -or $envText -match 'replace-wi
     Set-EnvLine $envFile "JWT_SECRET_KEY" (New-RandomSecret 48)
 }
 
-$ip = Get-NetIPAddress -AddressFamily IPv4 |
-    Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" } |
+$ip = Get-NetIPConfiguration |
+    Where-Object { $_.NetAdapter.Status -eq "Up" -and $_.IPv4DefaultGateway -and $_.IPv4Address } |
     Sort-Object InterfaceMetric |
-    Select-Object -First 1 -ExpandProperty IPAddress
+    Select-Object -First 1 |
+    ForEach-Object { $_.IPv4Address[0].IPAddress }
 if (-not $ip) { throw "Connect to Wi-Fi/Ethernet; no LAN IPv4 address found." }
 
 Set-EnvLine $envFile "API_PORT" "8000"
