@@ -45,7 +45,7 @@ This matrix describes the current institutional API permission model. The server
 - Hall-ticket policy supports optional attendance thresholds and fee clearance; bulk seat imports, print/PDF exports and exception approvals remain to be implemented.
 - Assignment uploads currently use a private local volume with content-type/signature checks. Production object storage, malware scanning, retention policies and tested backups are still required.
 - Hostel and transport student access needs explicit allocation models before any student lookup is granted.
-- Support ticket assignment filters and full staff workload management need further hardening. HOD/Class Advisor leave review is not yet scoped to their department/class assignments.
+- Support ticket assignment filters and full staff workload management need further hardening. HOD and Class Advisor leave review is scoped in the API and surfaced in the institutional UI; end-to-end role-scope testing remains part of the final pilot review.
 - Platform Super Admin institution lifecycle routes and cross-tenant audit reporting are not implemented.
 - Multi-role UI selection/active-role switching is not yet complete even though the API can store multiple role grants.
 
