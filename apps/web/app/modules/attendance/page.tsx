@@ -66,7 +66,7 @@ export default function AttendancePage() {
       ? students.find((student) => student.id === user.studentId)
       : undefined
     return matched ? [matched] : []
-  }, [canManage, students, user?.name])
+  }, [canManage, students, user?.studentId])
 
   const selectedSession = useMemo(
     () => sessions.find((item) => item.course === course && item.date === date),
