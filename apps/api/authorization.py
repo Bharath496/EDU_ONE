@@ -96,6 +96,28 @@ SCOPED_ROLE_TYPES = {
     "Faculty": "course",
 }
 
+# Only data permissions require a matching department/class/course assignment.
+# Self-service permissions (for example leave.create) and explicitly
+# institution-wide permissions (for example faculty library.read) do not.
+SCOPED_ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "HOD": frozenset({
+        "students.read", "faculty.read", "academics.read", "attendance.read",
+        "attendance.write", "exams.read", "marks.read", "marks.write",
+        "assignments.read", "assignments.manage", "reports.read",
+        "notices.publish", "leave.review",
+    }),
+    "Class Advisor": frozenset({
+        "students.read", "academics.read", "attendance.read", "attendance.write",
+        "marks.read", "assignments.read", "exams.read", "reports.read",
+        "notices.publish", "leave.review",
+    }),
+    "Faculty": frozenset({
+        "students.read", "academics.read", "attendance.read", "attendance.write",
+        "exams.read", "marks.read", "marks.write", "assignments.read",
+        "assignments.manage",
+    }),
+}
+
 
 def authorize(
     context: AccessContext,
@@ -146,9 +168,13 @@ def authorize(
     if not allowed_roles:
         raise AuthorizationError("Permission is not granted to this role")
 
-    # Any recognized institution-wide role grant is sufficient. Otherwise,
-    # one matching scoped assignment must authorize the requested resource.
-    if any(role not in SCOPED_ROLE_TYPES for role in allowed_roles):
+    # Any institution-wide grant is sufficient. A scoped role only needs
+    # an assignment for permissions explicitly marked as data-scoped above.
+    if any(
+        role not in SCOPED_ROLE_TYPES
+        or permission not in SCOPED_ROLE_PERMISSIONS.get(role, frozenset())
+        for role in allowed_roles
+    ):
         return
     for role in allowed_roles:
         required_scope = SCOPED_ROLE_TYPES[role]
