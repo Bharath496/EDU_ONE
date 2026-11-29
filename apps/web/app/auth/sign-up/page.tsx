@@ -37,6 +37,7 @@ export default function InstitutionalSignUpPage() {
   ), [options.classes, form.department_id, form.requested_role, form.semester])
 
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED !== 'true') return
     const code = form.institution_code.trim().toUpperCase()
     if (code.length < 2) { setOptions(emptyOptions); setOptionsError(''); setOptionsLoading(false); return }
     let cancelled = false
@@ -90,6 +91,18 @@ export default function InstitutionalSignUpPage() {
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Unable to submit registration. Check the details and try again.')
     } finally { setSubmitting(false) }
+  }
+
+  if (process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED !== 'true') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-8 text-white">
+        <Card className="w-full max-w-lg border-slate-800 bg-slate-900 text-white"><CardContent className="p-7">
+          <h1 className="text-xl font-bold">Institutional server not connected</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-400">The hosted portfolio is a static demo. Public registration is available when the connected Know Envi local server is running.</p>
+          <Link href="/" className="mt-5 inline-block text-sm font-semibold text-indigo-300">Back to EDU_ONE</Link>
+        </CardContent></Card>
+      </main>
+    )
   }
 
   return (
