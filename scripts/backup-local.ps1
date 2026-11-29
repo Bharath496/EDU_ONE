@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0 -or -not $dump) { throw "PostgreSQL dump failed or retur
 [IO.File]::WriteAllText($dbFile, ($dump -join [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
 
 Write-Host "Archiving private uploads..."
-docker compose run --rm --no-deps --volume "$dockerPath:/backup" api sh -c "tar -cf /backup/know-envi-uploads-$stamp.tar -C /app/private_uploads ."
+docker compose run --rm --no-deps --volume "${dockerPath}:/backup" api sh -c "tar -cf /backup/know-envi-uploads-$stamp.tar -C /app/private_uploads ."
 if ($LASTEXITCODE -ne 0) { throw "Private uploads backup failed." }
 if (-not (Test-Path $dbFile) -or -not (Test-Path $uploadsFile)) { throw "Backup verification failed; one or more output files are missing." }
 
