@@ -41,6 +41,7 @@ jobs:
         working-directory: apps/web
         env:
           GITHUB_ACTIONS: "false"
+          NEXT_OUTPUT_MODE: "server"
           NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED: "true"
         run: |
           npm run build
