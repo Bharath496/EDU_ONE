@@ -40,7 +40,7 @@ export default function InstitutionalLeavesPage() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [reason, setReason] = useState('')
-  const reviewer = ['College Admin', 'HR', 'Principal', 'Vice Principal'].includes(user?.role || '')
+  const reviewer = ['College Admin', 'HR', 'Principal', 'Vice Principal', 'HOD', 'Class Advisor'].includes(user?.role || '')
   const canCreate = user?.role !== 'Parent' || linkedStudents.length > 0
 
   const load = useCallback(async () => {
