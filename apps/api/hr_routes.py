@@ -50,6 +50,13 @@ def _can_manage(principal: AuthPrincipal) -> None:
 
 
 def _can_read_staff(principal: AuthPrincipal) -> None:
+    # HOD directory access is department-scoped and the list query applies the
+    # matching department filter after this permission gate.
+    if "HOD" in principal.roles and any(
+        scope_type == "department" and permission == "faculty.read"
+        for scope_type, _scope_id, permission in principal.access_context.assignments
+    ):
+        return
     try:
         authorize(principal.access_context, permission="faculty.read", resource_institution_id=principal.institution.id)
     except AuthorizationError as exc:
