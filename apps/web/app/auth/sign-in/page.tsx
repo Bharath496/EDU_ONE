@@ -35,6 +35,18 @@ export default function InstitutionalSignInPage() {
     }
   }
 
+  if (process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED !== 'true') {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10 text-white">
+        <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-white"><CardContent className="p-7">
+          <h1 className="text-xl font-bold">Institutional server not connected</h1>
+          <p className="mt-3 text-sm leading-6 text-slate-400">The hosted portfolio is a static demo. Start the connected Know Envi local server to use institutional sign-in.</p>
+          <Link href="/" className="mt-5 inline-block text-sm font-semibold text-indigo-300">Back to EDU_ONE</Link>
+        </CardContent></Card>
+      </main>
+    )
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-5 py-10 text-white">
       <Card className="w-full max-w-md border-slate-800 bg-slate-900 text-white">
