@@ -749,6 +749,7 @@ class RegistrationRequest(Base):
     programme: Mapped[str | None] = mapped_column(String(120))
     semester: Mapped[int | None] = mapped_column(Integer)
     parent_student_profile_id: Mapped[str | None] = mapped_column(ForeignKey("student_profiles.id", ondelete="RESTRICT"))
+    parent_student_registration_number: Mapped[str | None] = mapped_column(String(60))
     relationship_label: Mapped[str] = mapped_column(String(40), nullable=False, default="Parent")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
