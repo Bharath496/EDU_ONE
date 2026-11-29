@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from database import get_db
 from main import app
-from models import Base, Institution, User, UserRole
+from models import AcademicClass, Base, Department, Institution, StudentProfile, User, UserRole
 from security import hash_password
 
 
@@ -28,6 +28,19 @@ def auth_client(monkeypatch: pytest.MonkeyPatch):
         college = Institution(name="Auth Test College", code="AUTH01")
         db.add(college)
         db.flush()
+        department = Department(institution_id=college.id, code="CS", name="Computer Science")
+        db.add(department)
+        db.flush()
+        academic_class = AcademicClass(
+            institution_id=college.id,
+            department_id=department.id,
+            code="CS-1A",
+            name="Computer Science - Section A",
+            academic_year="2026-2027",
+            semester=1,
+        )
+        db.add(academic_class)
+        db.flush()
         user = User(
             institution_id=college.id,
             email="student@example.edu",
@@ -37,6 +50,15 @@ def auth_client(monkeypatch: pytest.MonkeyPatch):
         db.add(user)
         db.flush()
         db.add(UserRole(user_id=user.id, role="Student"))
+        db.add(StudentProfile(
+            institution_id=college.id,
+            user_id=user.id,
+            registration_number="STU001",
+            department_id=department.id,
+            programme="BSc Computer Science",
+            semester=1,
+            class_id=academic_class.id,
+        ))
         admin = User(
             institution_id=college.id,
             email="admin@example.edu",
@@ -156,12 +178,17 @@ def test_login_rejects_untrusted_origin(auth_client) -> None:
 
 def test_public_registration_stays_pending_and_cannot_login(auth_client) -> None:
     client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    department_id = options["departments"][0]["id"]
     response = client.post("/v1/auth/register", json={
         "institution_code": "AUTH01",
         "full_name": "New Applicant",
         "email": "new.student@example.edu",
         "password": "new-password-strong",
         "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU002",
+        "semester": 1,
     })
     assert response.status_code == 201
     assert response.json()["status"] == "pending"
@@ -188,12 +215,17 @@ def test_registration_rejects_privileged_or_unknown_role(auth_client) -> None:
 
 def test_college_admin_can_approve_registration_and_account_can_login(auth_client) -> None:
     client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    department_id = options["departments"][0]["id"]
     registered = client.post("/v1/auth/register", json={
         "institution_code": "AUTH01",
         "full_name": "Approved Applicant",
         "email": "approved@example.edu",
         "password": "approved-password-strong",
         "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU003",
+        "semester": 1,
     })
     assert registered.status_code == 201
     admin_login = client.post("/v1/auth/login", json={
@@ -217,6 +249,9 @@ def test_college_admin_can_approve_registration_and_account_can_login(auth_clien
     })
     assert user_login.status_code == 200
     assert user_login.json()["user"]["roles"] == ["Student"]
+    profile = client.get("/v1/students/me", headers={"Authorization": "Bearer " + user_login.json()["access_token"]})
+    assert profile.status_code == 200
+    assert profile.json()["registration_number"] == "STU003"
 
 
 def test_non_admin_cannot_review_registrations(auth_client) -> None:
@@ -228,3 +263,102 @@ def test_non_admin_cannot_review_registrations(auth_client) -> None:
     })
     response = client.get("/v1/auth/registrations", headers={"Authorization": "Bearer " + student_login.json()["access_token"]})
     assert response.status_code == 403
+
+
+
+def test_public_registration_options_only_expose_active_academic_structure(auth_client) -> None:
+    client, _ = auth_client
+    response = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"})
+    assert response.status_code == 200
+    assert len(response.json()["departments"]) == 1
+    assert response.json()["departments"][0]["code"] == "CS"
+    assert response.json()["classes"][0]["code"] == "CS-1A"
+    assert client.get("/v1/auth/registration-options", params={"institution_code": "UNKNOWN"}).status_code == 404
+
+
+def test_hod_registration_requires_department_and_approval_grants_only_hod(auth_client) -> None:
+    client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Department Head",
+        "email": "hod@example.edu",
+        "password": "hod-password-strong",
+        "requested_role": "HOD",
+        "department_id": options["departments"][0]["id"],
+    })
+    assert response.status_code == 201
+    admin = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "admin@example.edu", "password": "admin-password-strong",
+    }).json()
+    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    request_id = client.get("/v1/auth/registrations", headers=headers).json()["items"][0]["id"]
+    approved = client.post(f"/v1/auth/registrations/{request_id}/decision", headers=headers, json={"decision": "approved"})
+    assert approved.status_code == 200
+    login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "hod@example.edu", "password": "hod-password-strong",
+    })
+    assert login.status_code == 200
+    assert login.json()["user"]["roles"] == ["HOD"]
+
+
+def test_class_advisor_approval_assigns_class_scope(auth_client) -> None:
+    client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Class Advisor",
+        "email": "advisor@example.edu",
+        "password": "advisor-password-strong",
+        "requested_role": "Class Advisor",
+        "class_id": options["classes"][0]["id"],
+    })
+    assert response.status_code == 201
+    admin = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "admin@example.edu", "password": "admin-password-strong",
+    }).json()
+    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    request_id = client.get("/v1/auth/registrations", headers=headers).json()["items"][0]["id"]
+    approved = client.post(f"/v1/auth/registrations/{request_id}/decision", headers=headers, json={"decision": "approved"})
+    assert approved.status_code == 200
+    login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "advisor@example.edu", "password": "advisor-password-strong",
+    })
+    assert login.status_code == 200
+    assert login.json()["user"]["roles"] == ["Class Advisor"]
+
+
+def test_parent_registration_creates_unverified_link_until_admin_verifies(auth_client) -> None:
+    client, _ = auth_client
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Student Parent",
+        "email": "parent@example.edu",
+        "password": "parent-password-strong",
+        "requested_role": "Parent",
+        "parent_student_registration_number": "STU001",
+        "relationship_label": "Mother",
+    })
+    assert response.status_code == 201
+    admin = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "admin@example.edu", "password": "admin-password-strong",
+    }).json()
+    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    request_id = client.get("/v1/auth/registrations", headers=headers).json()["items"][0]["id"]
+    approved = client.post(f"/v1/auth/registrations/{request_id}/decision", headers=headers, json={"decision": "approved"})
+    assert approved.status_code == 200
+    links = client.get("/v1/parent-links", headers=headers, params={"verified": "false"})
+    assert links.status_code == 200
+    assert len(links.json()) == 1
+    assert links.json()[0]["parent_email"] == "parent@example.edu"
+    assert links.json()[0]["student_registration_number"] == "STU001"
+    link_id = links.json()[0]["id"]
+    verified = client.post(f"/v1/parent-links/{link_id}/verify", headers=headers)
+    assert verified.status_code == 200
+    assert verified.json()["is_verified"] is True
+    parent_login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01", "email": "parent@example.edu", "password": "parent-password-strong",
+    }).json()
+    parent_students = client.get("/v1/parent-links/me", headers={"Authorization": "Bearer " + parent_login["access_token"]})
+    assert parent_students.status_code == 200
+    assert parent_students.json()[0]["student_registration_number"] == "STU001"
