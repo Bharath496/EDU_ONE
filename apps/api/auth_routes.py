@@ -339,7 +339,6 @@ def _require_registration_admin(principal: AuthPrincipal) -> None:
 def _registration_dict(row: RegistrationRequest, db: Session) -> dict:
     department = db.get(Department, row.department_id) if row.department_id else None
     class_row = db.get(AcademicClass, row.class_id) if row.class_id else None
-    parent_profile = db.get(StudentProfile, row.parent_student_profile_id) if row.parent_student_profile_id else None
     return {
         "id": row.id,
         "name": row.full_name,
@@ -353,7 +352,7 @@ def _registration_dict(row: RegistrationRequest, db: Session) -> dict:
         "programme": row.programme,
         "semester": row.semester,
         "parent_student_profile_id": row.parent_student_profile_id,
-        "parent_student_registration_number": parent_profile.registration_number if parent_profile else None,
+        "parent_student_registration_number": row.parent_student_registration_number,
         "relationship_label": row.relationship_label,
         "status": row.status,
         "created_at": row.created_at.isoformat(),
@@ -499,13 +498,8 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
     elif role == "Parent":
         if not payload.parent_student_registration_number or not payload.parent_student_registration_number.strip():
             raise HTTPException(status_code=422, detail="Parent registrations require the student's registration number")
-        parent_profile = db.scalar(select(StudentProfile).where(
-            StudentProfile.institution_id == institution.id,
-            StudentProfile.registration_number == payload.parent_student_registration_number.strip(),
-            StudentProfile.is_active.is_(True),
-        ))
-        if parent_profile is None:
-            raise HTTPException(status_code=422, detail="No active student with that registration number was found")
+        # Do not disclose whether a student registration number exists to a
+        # public, unauthenticated caller. Resolve it only during admin review.
     elif payload.class_id:
         raise HTTPException(status_code=422, detail="Class selection is only available for students and class advisors")
 
@@ -525,7 +519,8 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
         "registration_number": payload.registration_number.strip() if role == "Student" and payload.registration_number else None,
         "programme": payload.programme.strip() if role == "Student" and payload.programme else None,
         "semester": payload.semester if role == "Student" else None,
-        "parent_student_profile_id": parent_profile.id if parent_profile else None,
+        "parent_student_profile_id": None,
+        "parent_student_registration_number": payload.parent_student_registration_number.strip() if role == "Parent" and payload.parent_student_registration_number else None,
         "relationship_label": payload.relationship_label.strip() if role == "Parent" else "Parent",
         "status": "pending",
         "reviewed_by": None,
@@ -627,10 +622,15 @@ def decide_registration(
             )):
                 raise HTTPException(status_code=409, detail="That student registration number has already been assigned")
 
+        linked_profile = None
         if row.requested_role == "Parent":
-            linked_profile = db.get(StudentProfile, row.parent_student_profile_id) if row.parent_student_profile_id else None
-            if linked_profile is None or linked_profile.institution_id != principal.institution.id or not linked_profile.is_active:
-                raise HTTPException(status_code=409, detail="The linked student profile is no longer available")
+            linked_profile = db.scalar(select(StudentProfile).where(
+                StudentProfile.institution_id == principal.institution.id,
+                StudentProfile.registration_number == row.parent_student_registration_number,
+                StudentProfile.is_active.is_(True),
+            ))
+            if linked_profile is None:
+                raise HTTPException(status_code=409, detail="The linked student profile could not be verified; check the registration number before approving")
 
         user = User(
             institution_id=principal.institution.id,
@@ -657,10 +657,11 @@ def decide_registration(
                 class_id=row.class_id,
             ))
         elif row.requested_role == "Parent":
+            row.parent_student_profile_id = linked_profile.id
             db.add(ParentStudentLink(
                 institution_id=principal.institution.id,
                 parent_user_id=user.id,
-                student_profile_id=row.parent_student_profile_id,
+                student_profile_id=linked_profile.id,
                 relationship_label=row.relationship_label or "Parent",
                 is_verified=False,
             ))
