@@ -42,6 +42,18 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         return
       }
 
+      if (process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED !== 'true') {
+        api.setAccessToken(null)
+        set({
+          user: null,
+          token: null,
+          refreshToken: null,
+          isAuthenticated: false,
+          isLoading: false,
+        })
+        return
+      }
+
       const token = await api.refreshSession()
       const user = await api.getCurrentUser() as User
       set({
