@@ -105,6 +105,16 @@ class ApiClient {
     return response.data
   }
 
+  async getInstitutionalParentLinks(verified?: boolean) {
+    const response = await this.client.get('/v1/parent-links', { params: verified === undefined ? undefined : { verified } })
+    return response.data
+  }
+
+  async verifyInstitutionalParentLink(linkId: string) {
+    const response = await this.client.post(`/v1/parent-links/${linkId}/verify`)
+    return response.data
+  }
+
   async decideRegistration(registrationId: string, decision: 'approved' | 'rejected', review_note?: string) {
     const response = await this.client.post(`/v1/auth/registrations/${registrationId}/decision`, { decision, review_note })
     return response.data
