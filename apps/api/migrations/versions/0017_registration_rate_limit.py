@@ -3,7 +3,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "0017_registration_rate_limit"
-down_revision = "0016_registration_profile_details"
+down_revision = "0016_registration_profile"
 branch_labels = None
 depends_on = None
 
