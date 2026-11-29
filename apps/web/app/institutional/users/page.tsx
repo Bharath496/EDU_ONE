@@ -18,6 +18,9 @@ export default function InstitutionalUsersPage() {
   const [departments, setDepartments] = useState<any[]>([])
   const [programmes, setProgrammes] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
+  const [courses, setCourses] = useState<any[]>([])
+  const [scopeSelections, setScopeSelections] = useState<Record<string, string>>({})
+  const [assignmentBusy, setAssignmentBusy] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -36,12 +39,13 @@ export default function InstitutionalUsersPage() {
     setLoading(true)
     setError('')
     try {
-      const [response, departmentRows, programmeRows, classRows] = await Promise.all([
+      const [response, departmentRows, programmeRows, classRows, courseRows] = await Promise.all([
         api.getInstitutionalUsers({ limit: 200 }), api.getAcademicDepartments(),
-        api.getAcademicProgrammes(), api.getAcademicClasses(),
+        api.getAcademicProgrammes(), api.getAcademicClasses(), api.getInstitutionalCourses(),
       ])
       setUsers(response.items || [])
       setDepartments(departmentRows); setProgrammes(programmeRows); setClasses(classRows)
+      setCourses(Array.isArray(courseRows) ? courseRows : courseRows?.items || [])
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Unable to load user accounts.')
     } finally {
@@ -83,6 +87,27 @@ export default function InstitutionalUsersPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const assignRoleScope = async (item: any) => {
+    const roleNames = (item.roles || []).map((grant: any) => grant.role)
+    const scopedRole = roleNames.includes('Faculty') ? 'Faculty' : roleNames.includes('Class Advisor') ? 'Class Advisor' : null
+    const scopeId = scopeSelections[item.id]
+    if (!scopedRole || !scopeId) { setError('Choose a course or class before assigning access.'); return }
+    const scopeType = scopedRole === 'Faculty' ? 'course' : 'class'
+    const permissions = scopedRole === 'Faculty'
+      ? ['students.read', 'academics.read', 'attendance.read', 'attendance.write', 'exams.read', 'marks.read', 'marks.write', 'assignments.read', 'assignments.manage']
+      : ['students.read', 'academics.read', 'attendance.read', 'attendance.write', 'marks.read', 'assignments.read', 'exams.read', 'reports.read', 'notices.publish', 'leave.review']
+    setAssignmentBusy(item.id); setError(''); setSuccess('')
+    try {
+      for (const permission of permissions) {
+        await api.createStaffAssignment({ user_id: item.id, scope_type: scopeType, scope_id: scopeId, permission })
+      }
+      setSuccess(`${scopedRole} access assigned to ${item.name} for the selected ${scopeType}.`)
+      await load()
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || 'Unable to assign the selected scope.')
+    } finally { setAssignmentBusy(null) }
   }
 
   const toggleStatus = async (item: any) => {
@@ -131,8 +156,8 @@ export default function InstitutionalUsersPage() {
           <h2 className="font-semibold text-slate-950">Institution accounts</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-3 pr-3">Name / email</th><th className="py-3 pr-3">Role</th><th className="py-3 pr-3">Status</th><th className="py-3">Action</th></tr></thead>
-              <tbody>{users.map(item => <tr key={item.id} className="border-b border-slate-100"><td className="py-3 pr-3"><p className="font-medium text-slate-800">{item.name}</p><p className="text-xs text-slate-500">{item.email}</p></td><td className="py-3 pr-3">{item.roles.map((r: any) => r.role).join(', ')}</td><td className="py-3 pr-3">{item.is_locked ? 'Locked' : item.is_active ? 'Active' : 'Inactive'}</td><td className="py-3"><button disabled={item.id === user?.id} onClick={() => void toggleStatus(item)} className="text-xs font-semibold text-indigo-600 disabled:text-slate-300">{item.is_locked ? 'Unlock' : item.is_active ? 'Deactivate' : 'Activate'}</button></td></tr>)}</tbody>
+              <thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-3 pr-3">Name / email</th><th className="py-3 pr-3">Role</th><th className="py-3 pr-3">Status</th><th className="py-3 pr-3">Scoped access</th><th className="py-3">Action</th></tr></thead>
+              <tbody>{users.map(item => <tr key={item.id} className="border-b border-slate-100"><td className="py-3 pr-3"><p className="font-medium text-slate-800">{item.name}</p><p className="text-xs text-slate-500">{item.email}</p></td><td className="py-3 pr-3">{item.roles.map((r: any) => r.role).join(', ')}</td><td className="py-3 pr-3">{item.is_locked ? 'Locked' : item.is_active ? 'Active' : 'Inactive'}</td><td className="min-w-[260px] py-3 pr-3">{item.roles.some((grant: any) => grant.role === 'Faculty' || grant.role === 'Class Advisor') ? <div className="flex items-center gap-2"><select aria-label={`Select course or class for ${item.name}`} value={scopeSelections[item.id] || ''} onChange={e => setScopeSelections(previous => ({ ...previous, [item.id]: e.target.value }))} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-xs"><option value="">Select {item.roles.some((grant: any) => grant.role === 'Faculty') ? 'course' : 'class'}</option>{(item.roles.some((grant: any) => grant.role === 'Faculty') ? courses : classes).map((scope: any) => <option key={scope.id} value={scope.id}>{scope.title || scope.name || scope.code}</option>)}</select><button disabled={assignmentBusy === item.id || !scopeSelections[item.id]} onClick={() => void assignRoleScope(item)} className="whitespace-nowrap rounded-lg bg-indigo-600 px-2 py-2 text-xs font-semibold text-white disabled:opacity-50">{assignmentBusy === item.id ? 'Assigning…' : 'Assign'}</button></div> : <span className="text-xs text-slate-400">Not required</span>}</td><td className="py-3"><button disabled={item.id === user?.id} onClick={() => void toggleStatus(item)} className="text-xs font-semibold text-indigo-600 disabled:text-slate-300">{item.is_locked ? 'Unlock' : item.is_active ? 'Deactivate' : 'Activate'}</button></td></tr>)}</tbody>
             </table>
             {users.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No user accounts found.</p>}
           </div>
