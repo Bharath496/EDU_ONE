@@ -720,6 +720,15 @@ class StaffProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 
+class RegistrationAttempt(Base):
+    __tablename__ = "registration_attempts"
+    __table_args__ = (Index("ix_registration_attempt_ip_created", "ip_hash", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
 class RegistrationRequest(Base):
     __tablename__ = "registration_requests"
     __table_args__ = (
