@@ -361,7 +361,7 @@ def test_parent_registration_creates_unverified_link_until_admin_verifies(auth_c
     }).json()
     parent_students = client.get("/v1/parent-links/me", headers={"Authorization": "Bearer " + parent_login["access_token"]})
     assert parent_students.status_code == 200
-    assert parent_students.json()[0]["student_registration_number"] == "STU001"
+    assert parent_students.json()[0]["registration_number"] == "STU001"
 
 
 
