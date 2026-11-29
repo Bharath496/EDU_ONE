@@ -2,7 +2,7 @@
 
 Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint: `31343e7cf3913aa9df7ce9e56161cb233e5ab07e`. Full CI passed: frontend lint, TypeScript check, GitHub Pages static build, local Next.js server build and live `/auth/sign-up` route smoke test; API suite (**124 passed**); all eighteen Alembic migrations; Docker Compose configuration; API image build; PostgreSQL/API readiness integration; Windows PowerShell syntax validation; and Python/npm dependency security audits.  
+Latest verified code checkpoint before this documentation refresh: `9fe05c1a2bfd9763221747c6b8a2b5d8f29deb6a`. The API suite, all nineteen Alembic migrations, Docker Compose configuration, API image build, PostgreSQL/API readiness integration and Windows PowerShell syntax checks passed on that code commit. Frontend lint, TypeScript check, static build and local Next.js server/signup smoke test were in progress when the documentation-only update was made; see the latest Project CI run for the final result.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -113,6 +113,15 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - CI separately builds the local server configuration and starts it to verify the public signup page returns successfully.
 - Final CI now passes on the latest code commit, including the local Next.js server/signup route smoke test and Windows PowerShell parsing. The scripts have still **not** been executed on the user's own Windows laptop. Local Docker Desktop startup, first-admin creation, actual LAN access, backup restoration and real-device layout verification remain outstanding.
 
+
+
+## Sign-in abuse protection — 29 November 2026
+
+- Added a persistent authentication-attempt table and migration 0019.
+- Repeated sign-in attempts are throttled at 10 per 15 minutes for the same client/account pair and 120 per 15 minutes per client IP. The API returns HTTP 429 with a 15-minute Retry-After value.
+- IP and account identifiers are HMAC-keyed before storage; raw IP addresses and email addresses are not persisted in the rate-limit table.
+- A successful sign-in clears the matching client/account attempt history. Old attempt records are pruned after 24 hours.
+- Added an API regression test for the sign-in threshold. Full CI and dependency audit are being re-run on the resulting branch commit.
 
 
 ## Sign-in abuse protection — 29 November 2026
