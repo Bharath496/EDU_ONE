@@ -416,3 +416,19 @@ def test_parent_signup_does_not_reveal_unknown_student_registration_number(auth_
     )
     assert approval.status_code == 409
     assert "could not be verified" in approval.json()["detail"]
+
+
+def test_sign_in_is_rate_limited_after_repeated_failures(auth_client) -> None:
+    client, _ = auth_client
+    payload = {
+        "institution_code": "AUTH01",
+        "email": "unknown@example.edu",
+        "password": "wrong-password",
+    }
+    for _ in range(10):
+        response = client.post("/v1/auth/login", json=payload)
+        assert response.status_code == 401
+    limited = client.post("/v1/auth/login", json=payload)
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "900"
+    assert "Too many sign-in attempts" in limited.json()["detail"]
