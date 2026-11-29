@@ -38,11 +38,11 @@ if (-not (Test-Path $envFile)) {
     ) | Set-Content -Path $envFile -Encoding ascii
 }
 $envText = Get-Content -Path $envFile -Raw
-if ($envText -notmatch '(?m)^POSTGRES_PASSWORD=\S+') {
+if ($envText -notmatch '(?m)^POSTGRES_PASSWORD=\S+' -or $envText -match 'replace-with-a-long-random-url-safe-password') {
     Set-EnvLine $envFile "POSTGRES_PASSWORD" (New-RandomSecret 36)
 }
 $envText = Get-Content -Path $envFile -Raw
-if ($envText -notmatch '(?m)^JWT_SECRET_KEY=\S+') {
+if ($envText -notmatch '(?m)^JWT_SECRET_KEY=\S+' -or $envText -match 'replace-with-a-random-secret') {
     Set-EnvLine $envFile "JWT_SECRET_KEY" (New-RandomSecret 48)
 }
 
@@ -52,6 +52,9 @@ $ip = Get-NetIPAddress -AddressFamily IPv4 |
     Select-Object -First 1 -ExpandProperty IPAddress
 if (-not $ip) { throw "Connect to Wi-Fi/Ethernet; no LAN IPv4 address found." }
 
+Set-EnvLine $envFile "API_PORT" "8000"
+Set-EnvLine $envFile "COOKIE_SECURE" "false"
+Set-EnvLine $envFile "COOKIE_SAMESITE" "lax"
 $origins = "http://localhost:3000,http://127.0.0.1:3000,http://$($ip):3000"
 Set-EnvLine $envFile "CORS_ORIGINS" $origins
 Set-EnvLine $envFile "AUTH_ALLOWED_ORIGINS" $origins
