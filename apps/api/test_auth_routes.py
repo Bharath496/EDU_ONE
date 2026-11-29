@@ -386,3 +386,33 @@ def test_public_registration_is_rate_limited_per_client_without_storing_raw_ip(a
     limited = client.post("/v1/auth/register", json=payload)
     assert limited.status_code == 429
     assert limited.headers["retry-after"] == "3600"
+
+
+
+def test_parent_signup_does_not_reveal_unknown_student_registration_number(auth_client) -> None:
+    client, _ = auth_client
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Unknown Student Parent",
+        "email": "unknown-parent@example.edu",
+        "password": "unknown-parent-password",
+        "requested_role": "Parent",
+        "parent_student_registration_number": "DOES-NOT-EXIST",
+        "relationship_label": "Guardian",
+    })
+    assert response.status_code == 201
+    assert response.json()["status"] == "pending"
+    admin = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "admin@example.edu",
+        "password": "admin-password-strong",
+    }).json()
+    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    request_id = client.get("/v1/auth/registrations", headers=headers).json()["items"][0]["id"]
+    approval = client.post(
+        f"/v1/auth/registrations/{request_id}/decision",
+        headers=headers,
+        json={"decision": "approved"},
+    )
+    assert approval.status_code == 409
+    assert "could not be verified" in approval.json()["detail"]
