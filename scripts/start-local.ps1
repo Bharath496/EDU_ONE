@@ -15,9 +15,9 @@ Write-Host "Installing web dependencies...";npm --prefix apps/web install;if($LA
 Write-Host "Starting PostgreSQL and API...";docker compose up --build -d db api;if($LASTEXITCODE -ne 0){throw "Docker Compose failed."}
 $ready=$false;for($i=0;$i -lt 45;$i++){try{$r=Invoke-RestMethod "$apiUrl/ready" -TimeoutSec 3;if($r.status -eq "ready"){$ready=$true;break}}catch{Start-Sleep 2}}
 if(-not $ready){docker compose ps;docker compose logs --tail 80 api db;throw "API/database did not become ready."}
-if($Development){$web=Start-Process cmd.exe -ArgumentList "/c npm run dev -- --hostname 0.0.0.0" -WorkingDirectory (Join-Path $Root "apps/web") -PassThru -WindowStyle Minimized}
-else{Write-Host "Building production web app...";npm run build:web;if($LASTEXITCODE -ne 0){throw "Frontend build failed."};$web=Start-Process cmd.exe -ArgumentList "/c npm run start -- --hostname 0.0.0.0" -WorkingDirectory (Join-Path $Root "apps/web") -PassThru -WindowStyle Minimized}
-Start-Sleep 5;Write-Host "Know Envi: http://localhost:3000" -ForegroundColor Green;Write-Host ("Same-Wi-Fi devices: http://"+$ip+":3000");Write-Host "API readiness: $apiUrl/ready | API docs: $apiUrl/docs";Write-Host "Web process ID: $($web.Id). Stop using .\scripts\stop-local.ps1";Write-Host "Allow ports 3000 and 8000 on Windows Private networks only if prompted."
+if($Development){$web=Start-Process node.exe -ArgumentList @("node_modules/next/dist/bin/next","dev","--hostname","0.0.0.0") -WorkingDirectory (Join-Path $Root "apps/web") -PassThru -WindowStyle Minimized}
+else{Write-Host "Building production web app...";npm run build:web;if($LASTEXITCODE -ne 0){throw "Frontend build failed."};$web=Start-Process node.exe -ArgumentList @("node_modules/next/dist/bin/next","start","--hostname","0.0.0.0") -WorkingDirectory (Join-Path $Root "apps/web") -PassThru -WindowStyle Minimized}
+$web.Id | Set-Content (Join-Path $Root ".local-web.pid");Start-Sleep 5;Write-Host "Know Envi: http://localhost:3000" -ForegroundColor Green;Write-Host ("Same-Wi-Fi devices: http://"+$ip+":3000");Write-Host "API readiness: $apiUrl/ready | API docs: $apiUrl/docs";Write-Host "Web process ID: $($web.Id). Stop using .\scripts\stop-local.ps1";Write-Host "Allow ports 3000 and 8000 on Windows Private networks only if prompted."
  -or $envText -match 'replace-with-a-long-random-url-safe-password'){
   $rng=[Security.Cryptography.RandomNumberGenerator]::Create();$a=New-Object byte[] 36;$rng.GetBytes($a);$rng.Dispose()
   Set-EnvLine $envFile "POSTGRES_PASSWORD" ([BitConverter]::ToString($a).Replace('-','').ToLowerInvariant())
