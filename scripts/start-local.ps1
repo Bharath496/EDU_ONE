@@ -60,7 +60,6 @@ $origins = "http://localhost:3000,http://127.0.0.1:3000,http://$($ip):3000"
 Set-EnvLine $envFile "CORS_ORIGINS" $origins
 Set-EnvLine $envFile "AUTH_ALLOWED_ORIGINS" $origins
 $apiUrl = "http://$($ip):8000"
-$env:NEXT_PUBLIC_API_URL = $apiUrl
 
 Write-Host "Installing frontend dependencies..."
 npm --prefix apps/web install --no-audit --no-fund
