@@ -37,10 +37,14 @@ export default function AlertsPage() {
   const [filter, setFilter] = useState('all')
   const [readIds, setReadIds] = useState<string[]>([])
   const canViewAll = user?.role === 'College Admin' || user?.role === 'Faculty' || user?.role === 'Super Admin'
-  const matchedStudent = user?.studentId
-    ? students.find((student) => student.id === user.studentId)
-    : undefined
-  const scopedStudents = canViewAll ? students : matchedStudent ? [matchedStudent] : []
+  const matchedStudent = useMemo(
+    () => user?.studentId ? students.find((student) => student.id === user.studentId) : undefined,
+    [students, user?.studentId]
+  )
+  const scopedStudents = useMemo(
+    () => canViewAll ? students : matchedStudent ? [matchedStudent] : [],
+    [canViewAll, matchedStudent, students]
+  )
   const scopedFees = canViewAll
     ? fees
     : fees.filter((fee) => fee.studentId === matchedStudent?.id)
