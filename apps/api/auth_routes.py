@@ -339,6 +339,7 @@ def _require_registration_admin(principal: AuthPrincipal) -> None:
 def _registration_dict(row: RegistrationRequest, db: Session) -> dict:
     department = db.get(Department, row.department_id) if row.department_id else None
     class_row = db.get(AcademicClass, row.class_id) if row.class_id else None
+    parent_profile = db.get(StudentProfile, row.parent_student_profile_id) if row.parent_student_profile_id else None
     return {
         "id": row.id,
         "name": row.full_name,
@@ -352,7 +353,7 @@ def _registration_dict(row: RegistrationRequest, db: Session) -> dict:
         "programme": row.programme,
         "semester": row.semester,
         "parent_student_profile_id": row.parent_student_profile_id,
-        "parent_student_registration_number": row.parent_student_registration_number,
+        "parent_student_registration_number": row.parent_student_registration_number or (parent_profile.registration_number if parent_profile else None),
         "relationship_label": row.relationship_label,
         "status": row.status,
         "created_at": row.created_at.isoformat(),
@@ -623,13 +624,24 @@ def decide_registration(
 
         linked_profile = None
         if row.requested_role == "Parent":
-            linked_profile = db.scalar(select(StudentProfile).where(
-                StudentProfile.institution_id == principal.institution.id,
-                StudentProfile.registration_number == row.parent_student_registration_number,
-                StudentProfile.is_active.is_(True),
-            ))
-            if linked_profile is None:
+            if row.parent_student_registration_number:
+                linked_profile = db.scalar(select(StudentProfile).where(
+                    StudentProfile.institution_id == principal.institution.id,
+                    StudentProfile.registration_number == row.parent_student_registration_number,
+                    StudentProfile.is_active.is_(True),
+                ))
+            elif row.parent_student_profile_id:
+                # Backward compatibility for pending requests created before
+                # the public student-number privacy change.
+                linked_profile = db.get(StudentProfile, row.parent_student_profile_id)
+            if (
+                linked_profile is None
+                or linked_profile.institution_id != principal.institution.id
+                or not linked_profile.is_active
+            ):
                 raise HTTPException(status_code=409, detail="The linked student profile could not be verified; check the registration number before approving")
+            row.parent_student_profile_id = linked_profile.id
+            row.parent_student_registration_number = linked_profile.registration_number
 
         user = User(
             institution_id=principal.institution.id,
