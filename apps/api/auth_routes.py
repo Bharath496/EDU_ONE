@@ -10,10 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AuthSession, Institution, ParentStudentLink, StaffAssignment, StudentProfile, User, RegistrationRequest, UserRole, AuditEvent, Department
+from models import AcademicClass, AcademicProgramme, AuthSession, Department, Institution, ParentStudentLink, RegistrationRequest, StaffAssignment, StudentProfile, User, UserRole, AuditEvent
 from authorization import AccessContext, ROLE_PERMISSIONS, AuthorizationError, authorize
 from security import (
     create_access_token,
@@ -299,7 +300,7 @@ def me(principal: Annotated[AuthPrincipal, Depends(get_current_principal)]) -> d
     }
 
 PUBLIC_REGISTRATION_ROLES = (
-    "Student", "Parent", "Faculty", "Principal",
+    "Student", "Parent", "Faculty", "HOD", "Class Advisor", "Principal",
     "Vice Principal", "Exam Cell", "Accounts", "Librarian",
     "Placement Officer", "HR", "Admissions", "Hostel Warden",
     "Transport Coordinator", "Support Staff", "Staff",
@@ -309,10 +310,16 @@ PUBLIC_REGISTRATION_ROLES = (
 class RegistrationPayload(BaseModel):
     institution_code: str = Field(min_length=2, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
     password: str = Field(min_length=12, max_length=1024)
     requested_role: str = Field(min_length=2, max_length=60)
     department_id: str | None = None
+    class_id: str | None = None
+    registration_number: str | None = Field(default=None, max_length=60)
+    programme: str | None = Field(default=None, max_length=120)
+    semester: int | None = Field(default=None, ge=1, le=12)
+    parent_student_registration_number: str | None = Field(default=None, max_length=60)
+    relationship_label: str = Field(default="Parent", min_length=2, max_length=40)
 
 
 class RegistrationDecisionPayload(BaseModel):
@@ -329,10 +336,51 @@ def _require_registration_admin(principal: AuthPrincipal) -> None:
 
 def _registration_dict(row: RegistrationRequest) -> dict:
     return {
-        "id": row.id, "name": row.full_name, "email": row.email,
-        "requested_role": row.requested_role, "department_id": row.department_id,
-        "status": row.status, "created_at": row.created_at.isoformat(),
+        "id": row.id,
+        "name": row.full_name,
+        "email": row.email,
+        "requested_role": row.requested_role,
+        "department_id": row.department_id,
+        "class_id": row.class_id,
+        "registration_number": row.registration_number,
+        "programme": row.programme,
+        "semester": row.semester,
+        "parent_student_profile_id": row.parent_student_profile_id,
+        "relationship_label": row.relationship_label,
+        "status": row.status,
+        "created_at": row.created_at.isoformat(),
         "review_note": row.review_note,
+    }
+
+
+@router.get("/registration-options")
+def registration_options(
+    institution_code: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Return only non-sensitive active academic structure for the public signup form."""
+    institution = db.scalar(select(Institution).where(
+        Institution.code == institution_code.strip().upper(),
+        Institution.is_active.is_(True),
+    ))
+    if institution is None:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    departments = db.scalars(select(Department).where(
+        Department.institution_id == institution.id,
+        Department.is_active.is_(True),
+    ).order_by(Department.name)).all()
+    programmes = db.scalars(select(AcademicProgramme).where(
+        AcademicProgramme.institution_id == institution.id,
+        AcademicProgramme.is_active.is_(True),
+    ).order_by(AcademicProgramme.name)).all()
+    classes = db.scalars(select(AcademicClass).where(
+        AcademicClass.institution_id == institution.id,
+        AcademicClass.is_active.is_(True),
+    ).order_by(AcademicClass.name)).all()
+    return {
+        "departments": [{"id": row.id, "code": row.code, "name": row.name} for row in departments],
+        "programmes": [{"id": row.id, "department_id": row.department_id, "name": row.name, "duration_semesters": row.duration_semesters} for row in programmes],
+        "classes": [{"id": row.id, "department_id": row.department_id, "programme_id": row.programme_id, "code": row.code, "name": row.name, "semester": row.semester} for row in classes],
     }
 
 
@@ -342,48 +390,135 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
     role = payload.requested_role.strip()
     if role not in PUBLIC_REGISTRATION_ROLES:
         raise HTTPException(status_code=422, detail="Select a valid institutional position")
+
     institution = db.scalar(select(Institution).where(
         Institution.code == payload.institution_code.strip().upper(),
         Institution.is_active.is_(True),
     ))
     if institution is None:
         raise HTTPException(status_code=400, detail="Unable to process registration for this institution")
+
     email = payload.email.strip().lower()
     if db.scalar(select(User.id).where(User.institution_id == institution.id, User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
-    if role == "HOD":
+
+    department_id = payload.department_id
+    class_row = None
+    parent_profile = None
+
+    if role in {"Student", "HOD", "Faculty"} and not department_id:
+        raise HTTPException(status_code=422, detail=f"{role} registrations require a department")
+
+    if department_id:
         department = db.scalar(select(Department).where(
-            Department.id == payload.department_id,
+            Department.id == department_id,
             Department.institution_id == institution.id,
             Department.is_active.is_(True),
-        )) if payload.department_id else None
+        ))
         if department is None:
-            raise HTTPException(status_code=422, detail="HOD registrations require a valid department")
+            raise HTTPException(status_code=422, detail="Select a valid department from this institution")
+
+    if role == "Student":
+        if not payload.registration_number or not payload.registration_number.strip():
+            raise HTTPException(status_code=422, detail="Student registrations require a registration number")
+        if payload.semester is None:
+            raise HTTPException(status_code=422, detail="Student registrations require a semester")
+        if payload.class_id:
+            class_row = db.scalar(select(AcademicClass).where(
+                AcademicClass.id == payload.class_id,
+                AcademicClass.institution_id == institution.id,
+                AcademicClass.department_id == department_id,
+                AcademicClass.semester == payload.semester,
+                AcademicClass.is_active.is_(True),
+            ))
+            if class_row is None:
+                raise HTTPException(status_code=422, detail="Select a class that matches the department and semester")
+        if payload.programme:
+            programme = db.scalar(select(AcademicProgramme).where(
+                AcademicProgramme.institution_id == institution.id,
+                AcademicProgramme.department_id == department_id,
+                AcademicProgramme.name == payload.programme.strip(),
+                AcademicProgramme.is_active.is_(True),
+            ))
+            if programme is None:
+                raise HTTPException(status_code=422, detail="Select a valid programme for this department")
+        duplicate_registration = db.scalar(select(StudentProfile.id).where(
+            StudentProfile.institution_id == institution.id,
+            StudentProfile.registration_number == payload.registration_number.strip(),
+        ))
+        if duplicate_registration:
+            raise HTTPException(status_code=409, detail="That student registration number is already in use")
+    elif role == "HOD":
+        pass
+    elif role == "Class Advisor":
+        if not payload.class_id:
+            raise HTTPException(status_code=422, detail="Class Advisor registrations require a class")
+        class_row = db.scalar(select(AcademicClass).where(
+            AcademicClass.id == payload.class_id,
+            AcademicClass.institution_id == institution.id,
+            AcademicClass.is_active.is_(True),
+        ))
+        if class_row is None:
+            raise HTTPException(status_code=422, detail="Select a valid class from this institution")
+        department_id = class_row.department_id
+    elif role == "Parent":
+        if not payload.parent_student_registration_number or not payload.parent_student_registration_number.strip():
+            raise HTTPException(status_code=422, detail="Parent registrations require the student's registration number")
+        parent_profile = db.scalar(select(StudentProfile).where(
+            StudentProfile.institution_id == institution.id,
+            StudentProfile.registration_number == payload.parent_student_registration_number.strip(),
+            StudentProfile.is_active.is_(True),
+        ))
+        if parent_profile is None:
+            raise HTTPException(status_code=422, detail="No active student with that registration number was found")
+    elif payload.class_id:
+        raise HTTPException(status_code=422, detail="Class selection is only available for students and class advisors")
+
     existing = db.scalar(select(RegistrationRequest).where(
         RegistrationRequest.institution_id == institution.id,
         RegistrationRequest.email == email,
     ))
     if existing and existing.status in {"pending", "approved"}:
         raise HTTPException(status_code=409, detail="A registration request already exists for this email")
-    password_hash = hash_password(payload.password)
+
+    values = {
+        "full_name": payload.full_name.strip(),
+        "password_hash": hash_password(payload.password),
+        "requested_role": role,
+        "department_id": department_id,
+        "class_id": class_row.id if role == "Class Advisor" and class_row else (payload.class_id if role == "Student" else None),
+        "registration_number": payload.registration_number.strip() if role == "Student" and payload.registration_number else None,
+        "programme": payload.programme.strip() if role == "Student" and payload.programme else None,
+        "semester": payload.semester if role == "Student" else None,
+        "parent_student_profile_id": parent_profile.id if parent_profile else None,
+        "relationship_label": payload.relationship_label.strip() if role == "Parent" else "Parent",
+        "status": "pending",
+        "reviewed_by": None,
+        "reviewed_at": None,
+        "review_note": None,
+    }
     if existing:
-        existing.full_name = payload.full_name.strip()
-        existing.password_hash = password_hash
-        existing.requested_role = role
-        existing.department_id = payload.department_id if role == "HOD" else None
-        existing.status = "pending"
-        existing.reviewed_by = None
-        existing.reviewed_at = None
-        existing.review_note = None
+        for key, value in values.items():
+            setattr(existing, key, value)
         row = existing
     else:
-        row = RegistrationRequest(
-            institution_id=institution.id, email=email,
-            full_name=payload.full_name.strip(), password_hash=password_hash,
-            requested_role=role, department_id=payload.department_id if role == "HOD" else None,
-        )
+        row = RegistrationRequest(institution_id=institution.id, email=email, **values)
         db.add(row)
-    db.commit()
+
+    try:
+        db.flush()
+        db.add(AuditEvent(
+            institution_id=institution.id,
+            actor_user_id=None,
+            action="registration.submitted",
+            resource_type="registration",
+            resource_id=row.id,
+            details={"email": email, "requested_role": role},
+        ))
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A registration request already exists for this email") from exc
     return {"message": "Registration submitted. Your account will be available after administrator approval.", "status": "pending"}
 
 
@@ -419,37 +554,107 @@ def decide_registration(
         raise HTTPException(status_code=404, detail="Registration request not found")
     if row.status != "pending":
         raise HTTPException(status_code=409, detail="This registration has already been reviewed")
+
     if payload.decision == "approved":
-        if db.scalar(select(User.id).where(User.institution_id == principal.institution.id, User.email == row.email)):
+        if db.scalar(select(User.id).where(
+            User.institution_id == principal.institution.id,
+            User.email == row.email,
+        )):
             raise HTTPException(status_code=409, detail="An account with this email already exists")
-        if row.requested_role == "HOD":
+
+        if row.requested_role in {"HOD", "Faculty"}:
             department = db.scalar(select(Department).where(
                 Department.id == row.department_id,
                 Department.institution_id == principal.institution.id,
                 Department.is_active.is_(True),
-            ))
+            )) if row.department_id else None
             if department is None:
                 raise HTTPException(status_code=409, detail="The requested department is no longer available")
+
+        approved_class = None
+        if row.requested_role == "Class Advisor":
+            approved_class = db.scalar(select(AcademicClass).where(
+                AcademicClass.id == row.class_id,
+                AcademicClass.institution_id == principal.institution.id,
+                AcademicClass.is_active.is_(True),
+            ))
+            if approved_class is None:
+                raise HTTPException(status_code=409, detail="The requested class is no longer available")
+            if approved_class.advisor_user_id is not None:
+                raise HTTPException(status_code=409, detail="This class already has an assigned class advisor")
+
+        if row.requested_role == "Student":
+            if not row.registration_number or not row.department_id or row.semester is None:
+                raise HTTPException(status_code=409, detail="The student registration details are incomplete")
+            if db.scalar(select(StudentProfile.id).where(
+                StudentProfile.institution_id == principal.institution.id,
+                StudentProfile.registration_number == row.registration_number,
+            )):
+                raise HTTPException(status_code=409, detail="That student registration number has already been assigned")
+
+        if row.requested_role == "Parent":
+            linked_profile = db.get(StudentProfile, row.parent_student_profile_id) if row.parent_student_profile_id else None
+            if linked_profile is None or linked_profile.institution_id != principal.institution.id or not linked_profile.is_active:
+                raise HTTPException(status_code=409, detail="The linked student profile is no longer available")
+
         user = User(
-            institution_id=principal.institution.id, email=row.email,
-            full_name=row.full_name, password_hash=row.password_hash,
+            institution_id=principal.institution.id,
+            email=row.email,
+            full_name=row.full_name,
+            password_hash=row.password_hash,
         )
         db.add(user)
         db.flush()
         db.add(UserRole(
-            user_id=user.id, role=row.requested_role,
-            department_id=row.department_id if row.requested_role == "HOD" else None,
+            user_id=user.id,
+            role=row.requested_role,
+            department_id=row.department_id if row.requested_role in {"HOD", "Faculty"} else None,
         ))
+
+        if row.requested_role == "Student":
+            db.add(StudentProfile(
+                institution_id=principal.institution.id,
+                user_id=user.id,
+                registration_number=row.registration_number,
+                department_id=row.department_id,
+                programme=row.programme,
+                semester=row.semester,
+                class_id=row.class_id,
+            ))
+        elif row.requested_role == "Parent":
+            db.add(ParentStudentLink(
+                institution_id=principal.institution.id,
+                parent_user_id=user.id,
+                student_profile_id=row.parent_student_profile_id,
+                relationship_label=row.relationship_label or "Parent",
+                is_verified=False,
+            ))
+        elif row.requested_role == "Class Advisor":
+            approved_class.advisor_user_id = user.id
+            for permission in ROLE_PERMISSIONS["Class Advisor"]:
+                db.add(StaffAssignment(
+                    institution_id=principal.institution.id,
+                    user_id=user.id,
+                    scope_type="class",
+                    scope_id=approved_class.id,
+                    permission=permission,
+                ))
+
     row.status = payload.decision
     row.reviewed_by = principal.user.id
     row.reviewed_at = datetime.now(timezone.utc)
     row.review_note = payload.review_note.strip() if payload.review_note else None
     db.add(AuditEvent(
-        institution_id=principal.institution.id, actor_user_id=principal.user.id,
-        action=f"registration.{payload.decision}", resource_type="registration",
-        resource_id=row.id, details={"email": row.email, "role": row.requested_role},
+        institution_id=principal.institution.id,
+        actor_user_id=principal.user.id,
+        action=f"registration.{payload.decision}",
+        resource_type="registration",
+        resource_id=row.id,
+        details={"email": row.email, "role": row.requested_role},
     ))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="The account could not be created because one of its details is already in use") from exc
     return _registration_dict(row)
-
-
