@@ -38,7 +38,7 @@ export default function InstitutionalSignUpPage() {
 
   useEffect(() => {
     const code = form.institution_code.trim().toUpperCase()
-    if (code.length < 2) { setOptions(emptyOptions); setOptionsError(''); return }
+    if (code.length < 2) { setOptions(emptyOptions); setOptionsError(''); setOptionsLoading(false); return }
     let cancelled = false
     setOptionsLoading(true)
     setOptionsError('')
