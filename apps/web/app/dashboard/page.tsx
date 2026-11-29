@@ -28,7 +28,7 @@ import { useEduStore } from '@/lib/edu-store'
 import { usePlatformStore } from '@/lib/platform-store'
 
 export default function DashboardPage() {
-  const { user, isAuthenticated, isLoading } = useAuthStore()
+  const { user, token, isAuthenticated, isLoading } = useAuthStore()
   const router = useRouter()
 
   const students = useEduStore((state) => state.students)
@@ -54,6 +54,11 @@ export default function DashboardPage() {
 
   if (!isAuthenticated || !user) {
     router.push('/')
+    return null
+  }
+
+  if (token && token !== 'demo-session') {
+    router.replace('/institutional')
     return null
   }
 
