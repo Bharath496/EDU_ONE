@@ -90,6 +90,21 @@ class ApiClient {
     }
   }
 
+  async registerInstitutionalAccount(payload: { institution_code: string; full_name: string; email: string; password: string; requested_role: string }) {
+    const response = await axios.post(`${API_BASE_URL}/v1/auth/register`, payload, { timeout: 20000 })
+    return response.data
+  }
+
+  async getRegistrationRequests(status: 'pending' | 'approved' | 'rejected' | 'all' = 'pending') {
+    const response = await this.client.get('/v1/auth/registrations', { params: { status_filter: status } })
+    return response.data
+  }
+
+  async decideRegistration(registrationId: string, decision: 'approved' | 'rejected', review_note?: string) {
+    const response = await this.client.post(`/v1/auth/registrations/${registrationId}/decision`, { decision, review_note })
+    return response.data
+  }
+
   async login(institutionCode: string, email: string, password: string) {
     const response = await axios.post(
       `${API_BASE_URL}/v1/auth/login`,
