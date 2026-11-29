@@ -336,18 +336,24 @@ def _require_registration_admin(principal: AuthPrincipal) -> None:
         raise HTTPException(status_code=403, detail="Only an authorized institution administrator can review registrations") from exc
 
 
-def _registration_dict(row: RegistrationRequest) -> dict:
+def _registration_dict(row: RegistrationRequest, db: Session) -> dict:
+    department = db.get(Department, row.department_id) if row.department_id else None
+    class_row = db.get(AcademicClass, row.class_id) if row.class_id else None
+    parent_profile = db.get(StudentProfile, row.parent_student_profile_id) if row.parent_student_profile_id else None
     return {
         "id": row.id,
         "name": row.full_name,
         "email": row.email,
         "requested_role": row.requested_role,
         "department_id": row.department_id,
+        "department_name": department.name if department else None,
         "class_id": row.class_id,
+        "class_name": class_row.name if class_row else None,
         "registration_number": row.registration_number,
         "programme": row.programme,
         "semester": row.semester,
         "parent_student_profile_id": row.parent_student_profile_id,
+        "parent_student_registration_number": parent_profile.registration_number if parent_profile else None,
         "relationship_label": row.relationship_label,
         "status": row.status,
         "created_at": row.created_at.isoformat(),
@@ -564,7 +570,7 @@ def list_registration_requests(
     if status_filter != "all":
         query = query.where(RegistrationRequest.status == status_filter)
     rows = db.scalars(query.order_by(RegistrationRequest.created_at.desc()).limit(200)).all()
-    return {"items": [_registration_dict(row) for row in rows]}
+    return {"items": [_registration_dict(row, db) for row in rows]}
 
 
 @router.post("/registrations/{registration_id}/decision")
@@ -686,4 +692,4 @@ def decide_registration(
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="The account could not be created because one of its details is already in use") from exc
-    return _registration_dict(row)
+    return _registration_dict(row, db)
