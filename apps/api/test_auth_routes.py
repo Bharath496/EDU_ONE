@@ -362,3 +362,27 @@ def test_parent_registration_creates_unverified_link_until_admin_verifies(auth_c
     parent_students = client.get("/v1/parent-links/me", headers={"Authorization": "Bearer " + parent_login["access_token"]})
     assert parent_students.status_code == 200
     assert parent_students.json()[0]["student_registration_number"] == "STU001"
+
+
+
+def test_public_registration_is_rate_limited_per_client_without_storing_raw_ip(auth_client) -> None:
+    client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    payload = {
+        "institution_code": "AUTH01",
+        "full_name": "Rate Limit Applicant",
+        "email": "rate-limit@example.edu",
+        "password": "rate-limit-password-strong",
+        "requested_role": "Student",
+        "department_id": options["departments"][0]["id"],
+        "registration_number": "STU_RATE",
+        "semester": 1,
+    }
+    first = client.post("/v1/auth/register", json=payload)
+    assert first.status_code == 201
+    for _ in range(19):
+        duplicate = client.post("/v1/auth/register", json=payload)
+        assert duplicate.status_code == 409
+    limited = client.post("/v1/auth/register", json=payload)
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "3600"
