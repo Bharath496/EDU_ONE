@@ -143,3 +143,78 @@ def test_login_rejects_untrusted_origin(auth_client) -> None:
     )
     assert response.status_code == 403
     assert response.json()["detail"] == "Untrusted request origin"
+
+
+def test_public_registration_stays_pending_and_cannot_login(auth_client) -> None:
+    client, _ = auth_client
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "New Applicant",
+        "email": "new.student@example.edu",
+        "password": "new-password-strong",
+        "requested_role": "Student",
+    })
+    assert response.status_code == 201
+    assert response.json()["status"] == "pending"
+    login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "new.student@example.edu",
+        "password": "new-password-strong",
+    })
+    assert login.status_code == 401
+
+
+def test_registration_rejects_privileged_or_unknown_role(auth_client) -> None:
+    client, _ = auth_client
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Attempted Admin",
+        "email": "attacker@example.edu",
+        "password": "new-password-strong",
+        "requested_role": "College Admin",
+    })
+    assert response.status_code == 422
+
+
+def test_college_admin_can_approve_registration_and_account_can_login(auth_client) -> None:
+    client, _ = auth_client
+    registered = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Approved Applicant",
+        "email": "approved@example.edu",
+        "password": "approved-password-strong",
+        "requested_role": "Student",
+    })
+    assert registered.status_code == 201
+    admin_login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "admin@example.edu",
+        "password": "admin-password-strong",
+    })
+    assert admin_login.status_code == 200
+    token = admin_login.json()["access_token"]
+    headers = {"Authorization": "Bearer " + token}
+    pending = client.get("/v1/auth/registrations", headers=headers)
+    assert pending.status_code == 200
+    request_id = pending.json()["items"][0]["id"]
+    decision = client.post("/v1/auth/registrations/" + request_id + "/decision", headers=headers, json={"decision": "approved"})
+    assert decision.status_code == 200
+    assert decision.json()["status"] == "approved"
+    user_login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "approved@example.edu",
+        "password": "approved-password-strong",
+    })
+    assert user_login.status_code == 200
+    assert user_login.json()["user"]["roles"] == ["Student"]
+
+
+def test_non_admin_cannot_review_registrations(auth_client) -> None:
+    client, _ = auth_client
+    student_login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "student@example.edu",
+        "password": "correct-horse-battery",
+    })
+    response = client.get("/v1/auth/registrations", headers={"Authorization": "Bearer " + student_login.json()["access_token"]})
+    assert response.status_code == 403
