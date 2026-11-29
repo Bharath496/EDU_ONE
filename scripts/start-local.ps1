@@ -61,6 +61,7 @@ Set-EnvLine $envFile "CORS_ORIGINS" $origins
 Set-EnvLine $envFile "AUTH_ALLOWED_ORIGINS" $origins
 $apiUrl = "http://$($ip):8000"
 $env:NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED = "true"
+$env:NEXT_OUTPUT_MODE = "server"
 
 Write-Host "Installing frontend dependencies..."
 npm --prefix apps/web install --no-audit --no-fund
