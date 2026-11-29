@@ -2,7 +2,7 @@
 
 Status reviewed: 29 November 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint: `e8d5d36644a38eb7aef6a4131339770cdb167011`. Full CI passed: frontend lint, TypeScript check and production build; API suite (**106 passed**); thirteen-migration Alembic validation; Docker Compose configuration; API image build; and PostgreSQL/API readiness integration. Python and npm dependency security audits also passed.  
+Latest verified code checkpoint: `6d390b7c4b262286efbdf0f8aa43429a16238142`. Full CI passed: frontend lint, TypeScript check, GitHub Pages static build, local Next.js server build and live `/auth/sign-up` route smoke test; API suite (**124 passed**); all eighteen Alembic migrations; Docker Compose configuration; API image build; PostgreSQL/API readiness integration; Windows PowerShell syntax validation; and Python/npm dependency security audits.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -70,8 +70,9 @@ These are CI results at the named commits, not a claim that every later commit h
 | `d1bf49d1522da00d87a832fc7375006e475d6591` | Full CI passed after parent GPA view and grading-policy validation UI: frontend lint/typecheck/build; API suite **99 passed**; eleven-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 | `6e0c214b1b9b53f83010a87b3156837e0123c777` | Full CI passed after configurable exam eligibility, hall-ticket issuance, fee/attendance holds and seat allocation: frontend lint/typecheck/build; API suite **102 passed**; twelve-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
 | `e8d5d36644a38eb7aef6a4131339770cdb167011` | Full CI passed after private assignment uploads, student submission history and scoped file downloads: frontend lint/typecheck/build; API suite **106 passed**; thirteen-migration validation; Compose config; API image build; PostgreSQL/API integration readiness; Python and npm dependency audits passed |
+| `6d390b7c4b262286efbdf0f8aa43429a16238142` | Full CI passed after role-aware registration, parent verification, scoped role assignment, local server output and session separation: frontend lint/typecheck, static export and local Next server/signup smoke test; API suite **124 passed**; eighteen-migration validation; Compose config; API image build; PostgreSQL/API integration; Windows PowerShell parsing; Python/npm security audits passed |
 
-The verified code commit includes the fee-payment row locking, service-worker cache restrictions, faculty course-scoped student roster, login-origin validation, API security headers, tenant-owned academic hierarchy, department/class scoped review, institution-configured weighted GPA/CGPA, verified-parent GPA access, configurable hall-ticket eligibility, exam seating, private assignment uploads and scoped downloads. See [CI run 46196216858](https://github.com/Bharath496/EDU_ONE/actions/runs/46196216858) and [dependency audit run 46196216838](https://github.com/Bharath496/EDU_ONE/actions/runs/46196216838). Documentation-only commits may follow this verified code checkpoint; review the latest [branch Actions runs](https://github.com/Bharath496/EDU_ONE/actions?query=branch%3Aknow-envi-rebuild) for later code changes.
+The latest verified code commit includes the complete role-aware registration and approval workflow, parent relationship verification, scoped Faculty/Class Advisor assignment, the scoped-permission correction, local server output, same-host API cookie behavior, demo/institutional route separation, and the existing academic, finance, attendance, examination, grading, library, placement, support and private file workflows. See [final Project CI run 46244923197](https://github.com/Bharath496/EDU_ONE/actions/runs/46244923197) and [dependency audit run 46244923191](https://github.com/Bharath496/EDU_ONE/actions/runs/46244923191).
 
 ## Remaining work before a production pilot
 
@@ -98,7 +99,7 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - Added Windows laptop-hosting documentation covering same-Wi-Fi access, local secrets, firewall scope, troubleshooting and data-preservation warnings.
 - Updated the institutional workspace header so its role-specific navigation links become a horizontally scrollable, non-wrapping strip on narrow screens rather than overflowing the viewport.
 - Corrected the API client's expired-session redirect to the actual institutional sign-in route (/auth/sign-in).
-- These latest script and UI changes have been committed to know-envi-rebuild and read back from GitHub. They have **not** been executed on the user's Windows laptop in this session; PowerShell behavior, Docker startup, browser layouts on actual devices and backup restoration still require local verification. The prior CI checkpoint above does not certify these later commits.
+- These latest script and UI changes have been committed to know-envi-rebuild and read back from GitHub. They have **not** been executed on the user's Windows laptop in this session; PowerShell behavior, Docker startup, browser layouts on actual devices and backup restoration still require local verification. The final CI run now certifies the current code, but it does not replace execution on the user's own laptop.
 
 
 ## Role-aware registration and local-server corrections — 29 November 2026
@@ -108,5 +109,6 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - Added a public academic-options endpoint, database-backed signup rate limiting, parent-link verification UI, readable reviewer details, and regression tests.
 - Fixed the local startup script, made the Next.js output mode server-capable on the laptop while retaining static export for GitHub Pages, and resolve the API host from the browser hostname so refresh cookies remain same-site on both localhost and same-Wi-Fi devices.
 - Added Windows PowerShell syntax validation to CI and hardened local backup output checks.
-- The current branch changes have not yet been certified by the final CI run or executed on the user's laptop. Local Docker/PowerShell/browser testing, backup restoration and real-device layout verification remain outstanding.
+- CI separately builds the local server configuration and starts it to verify the public signup page returns successfully.
+- Final CI now passes on the latest code commit, including the local Next.js server/signup route smoke test and Windows PowerShell parsing. The scripts have still **not** been executed on the user's own Windows laptop. Local Docker Desktop startup, first-admin creation, actual LAN access, backup restoration and real-device layout verification remain outstanding.
 
