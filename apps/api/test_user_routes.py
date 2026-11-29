@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from database import get_db
 from main import app
-from models import AcademicCourse, Base, Institution, StudentProfile, User, UserRole
+from models import AcademicClass, AcademicCourse, Base, Department, Institution, StudentProfile, User, UserRole
 from security import create_access_token
 
 
@@ -21,6 +21,19 @@ def admin_client(monkeypatch: pytest.MonkeyPatch):
         college = Institution(name="User Admin College", code="USRADM")
         db.add(college)
         db.flush()
+        department = Department(institution_id=college.id, code="CS", name="Computer Science")
+        db.add(department)
+        db.flush()
+        academic_class = AcademicClass(
+            institution_id=college.id,
+            department_id=department.id,
+            code="CS-A",
+            name="Computer Science A",
+            academic_year="2026-2027",
+            semester=1,
+        )
+        db.add(academic_class)
+        db.flush()
         admin = User(institution_id=college.id, email="admin@users.edu", full_name="Admin", password_hash="test-hash")
         student = User(institution_id=college.id, email="student@users.edu", full_name="Student", password_hash="test-hash")
         db.add_all([admin, student])
@@ -30,7 +43,7 @@ def admin_client(monkeypatch: pytest.MonkeyPatch):
         course = AcademicCourse(institution_id=college.id, code="U101", title="User Admin Course", semester=1)
         db.add_all([profile, course])
         db.commit()
-        ids = {"college": college.id, "admin": admin.id, "student": student.id, "profile": profile.id, "course": course.id}
+        ids = {"college": college.id, "admin": admin.id, "student": student.id, "profile": profile.id, "course": course.id, "class": academic_class.id}
 
     def override_get_db():
         with Session(engine) as session:
@@ -103,3 +116,45 @@ def test_admin_cannot_lock_own_account(admin_client) -> None:
         "is_active": True, "is_locked": True,
     })
     assert response.status_code == 409
+
+
+
+def test_staff_scope_assignment_is_idempotent(admin_client) -> None:
+    client, headers, ids = admin_client
+    faculty = client.post("/v1/users", headers=headers, json={
+        "email": "faculty-scope@users.edu", "full_name": "Scoped Faculty",
+        "password": "a-strong-test-password", "roles": ["Faculty"],
+    }).json()
+    payload = {
+        "user_id": faculty["id"], "scope_type": "course",
+        "scope_id": ids["course"], "permission": "attendance.write",
+    }
+    first = client.post("/v1/staff-assignments", headers=headers, json=payload)
+    second = client.post("/v1/staff-assignments", headers=headers, json=payload)
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json()["already_exists"] is True
+    assert second.json()["id"] == first.json()["id"]
+
+
+def test_class_advisor_assignment_sets_class_owner_and_prevents_reassignment(admin_client) -> None:
+    client, headers, ids = admin_client
+    advisor = client.post("/v1/users", headers=headers, json={
+        "email": "advisor@users.edu", "full_name": "Class Advisor",
+        "password": "a-strong-test-password", "roles": ["Class Advisor"],
+    }).json()
+    payload = {
+        "user_id": advisor["id"], "scope_type": "class",
+        "scope_id": ids["class"], "permission": "students.read",
+    }
+    first = client.post("/v1/staff-assignments", headers=headers, json=payload)
+    assert first.status_code == 201
+    assert first.json()["scope_id"] == ids["class"]
+    other = client.post("/v1/users", headers=headers, json={
+        "email": "other-advisor@users.edu", "full_name": "Other Advisor",
+        "password": "a-strong-test-password", "roles": ["Class Advisor"],
+    }).json()
+    conflict = client.post("/v1/staff-assignments", headers=headers, json={
+        **payload, "user_id": other["id"],
+    })
+    assert conflict.status_code == 409
