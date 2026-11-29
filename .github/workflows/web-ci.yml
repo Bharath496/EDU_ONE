@@ -93,3 +93,30 @@ jobs:
           POSTGRES_PASSWORD: ci-url-safe-password
           JWT_SECRET_KEY: ci-only-secret-with-at-least-32-bytes
         run: docker compose down --volumes
+
+
+  windows-scripts:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $scripts = Get-ChildItem -Path scripts -Filter *.ps1 -File
+          if (-not $scripts) { throw "No PowerShell scripts were found." }
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List
+              throw "PowerShell syntax validation failed for $($script.Name)."
+            }
+            Write-Host "PowerShell syntax OK: $($script.Name)"
+          }
