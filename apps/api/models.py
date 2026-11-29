@@ -729,6 +729,19 @@ class RegistrationAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
+class AuthLoginAttempt(Base):
+    __tablename__ = "auth_login_attempts"
+    __table_args__ = (
+        Index("ix_auth_login_ip_created", "ip_hash", "created_at"),
+        Index("ix_auth_login_account_created", "account_hash", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    account_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
 class RegistrationRequest(Base):
     __tablename__ = "registration_requests"
     __table_args__ = (
