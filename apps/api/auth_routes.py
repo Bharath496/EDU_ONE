@@ -438,7 +438,6 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
 
     department_id = payload.department_id
     class_row = None
-    parent_profile = None
 
     if role in {"Student", "HOD", "Faculty"} and not department_id:
         raise HTTPException(status_code=422, detail=f"{role} registrations require a department")
