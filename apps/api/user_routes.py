@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, ROLE_PERMISSIONS, authorize
@@ -268,14 +268,29 @@ def list_parent_links(
     verified: bool | None = None,
 ) -> list[dict]:
     _require_admin(principal)
-    query = select(ParentStudentLink).where(ParentStudentLink.institution_id == principal.institution.id)
+    parent_user = aliased(User)
+    student_user = aliased(User)
+    query = select(ParentStudentLink, parent_user, StudentProfile, student_user).join(
+        parent_user, parent_user.id == ParentStudentLink.parent_user_id
+    ).join(
+        StudentProfile, StudentProfile.id == ParentStudentLink.student_profile_id
+    ).join(
+        student_user, student_user.id == StudentProfile.user_id
+    ).where(ParentStudentLink.institution_id == principal.institution.id)
     if verified is not None:
         query = query.where(ParentStudentLink.is_verified.is_(verified))
+    rows = db.execute(query.order_by(ParentStudentLink.id.desc()).limit(200)).all()
     return [{
-        "id": link.id, "parent_user_id": link.parent_user_id,
-        "student_profile_id": link.student_profile_id,
-        "relationship": link.relationship_label, "is_verified": link.is_verified,
-    } for link in db.scalars(query).all()]
+        "id": link.id,
+        "parent_user_id": link.parent_user_id,
+        "parent_name": parent.full_name,
+        "parent_email": parent.email,
+        "student_profile_id": profile.id,
+        "student_name": student.full_name,
+        "student_registration_number": profile.registration_number,
+        "relationship": link.relationship_label,
+        "is_verified": link.is_verified,
+    } for link, parent, profile, student in rows]
 
 @router.get("/parent-links/me")
 def list_my_parent_students(
