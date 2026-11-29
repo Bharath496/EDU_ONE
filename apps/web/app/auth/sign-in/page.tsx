@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Building2, LockKeyhole, Mail } from 'lucide-react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { api } from '@/lib/api'
@@ -77,7 +78,7 @@ export default function InstitutionalSignInPage() {
             </Button>
           </form>
 
-          <p className="mt-5 text-xs leading-5 text-slate-500">Demo role access remains available separately from the home page. Institutional sign-in requires a configured API and provisioned account.</p>
+          <p className="mt-5 text-center text-sm text-slate-400">New to EDU_ONE? <Link href="/auth/sign-up" className="font-semibold text-indigo-300 hover:text-indigo-200">Create an account</Link></p>
         </CardContent>
       </Card>
     </main>
