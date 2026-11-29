@@ -1,6 +1,8 @@
 """Database-backed authentication endpoints for the institutional API."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -9,12 +11,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AcademicClass, AcademicProgramme, AuthSession, Department, Institution, ParentStudentLink, RegistrationRequest, StaffAssignment, StudentProfile, User, UserRole, AuditEvent
+from models import AcademicClass, AcademicProgramme, AuthSession, Department, Institution, ParentStudentLink, RegistrationAttempt, RegistrationRequest, StaffAssignment, StudentProfile, User, UserRole, AuditEvent
 from authorization import AccessContext, ROLE_PERMISSIONS, AuthorizationError, authorize
 from security import (
     create_access_token,
@@ -186,12 +188,12 @@ def login(
             User.institution_id == institution.id,
             User.email == payload.email.strip().lower(),
         ))
-    if user is None:
+    if user is None and institution is not None:
         pending = db.scalar(select(RegistrationRequest).where(
-            RegistrationRequest.institution_id == institution.id if institution is not None else RegistrationRequest.institution_id == "",
+            RegistrationRequest.institution_id == institution.id,
             RegistrationRequest.email == payload.email.strip().lower(),
             RegistrationRequest.status == "pending",
-        )) if institution is not None else None
+        ))
         if pending is not None and verify_password(payload.password, pending.password_hash):
             raise HTTPException(status_code=403, detail="Your registration is awaiting administrator approval")
     if user is None or not user.is_active or user.is_locked or not verify_password(payload.password, user.password_hash):
@@ -384,9 +386,36 @@ def registration_options(
     }
 
 
+def _consume_registration_attempt(request: Request, db: Session) -> None:
+    """Limit public signup attempts without persisting raw client IP addresses."""
+    client_ip = request.client.host if request.client else "unknown"
+    secret = os.getenv("REGISTRATION_RATE_LIMIT_SECRET") or os.getenv("JWT_SECRET_KEY", "")
+    if len(secret.encode("utf-8")) < 32:
+        raise RuntimeError("A 32-byte JWT_SECRET_KEY is required for registration rate limiting")
+    ip_hash = hmac.new(secret.encode("utf-8"), client_ip.encode("utf-8"), hashlib.sha256).hexdigest()
+    now = datetime.now(timezone.utc)
+    db.execute(delete(RegistrationAttempt).where(
+        RegistrationAttempt.created_at < now - timedelta(hours=24)
+    ))
+    attempts = db.scalar(select(func.count()).select_from(RegistrationAttempt).where(
+        RegistrationAttempt.ip_hash == ip_hash,
+        RegistrationAttempt.created_at >= now - timedelta(hours=1),
+    )) or 0
+    if attempts >= 20:
+        db.rollback()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many registration attempts. Try again later.",
+            headers={"Retry-After": "3600"},
+        )
+    db.add(RegistrationAttempt(ip_hash=ip_hash, created_at=now))
+    db.commit()
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegistrationPayload, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict:
     _require_trusted_origin(request)
+    _consume_registration_attempt(request, db)
     role = payload.requested_role.strip()
     if role not in PUBLIC_REGISTRATION_ROLES:
         raise HTTPException(status_code=422, detail="Select a valid institutional position")
