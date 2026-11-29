@@ -22,7 +22,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Institution, user, role, student profile, parent/student link, staff assignment, session, audit-event and tenant-owned academic hierarchy models (Department, AcademicProgramme and AcademicClass).
 - Public institutional self-registration with a server allowlist of non-platform roles, institution-code validation, email/password validation, database-backed pending/rejected/approved states, College Admin-only review, and immutable role grants after approval.
 - Role-specific registration: Student accounts receive a StudentProfile only after approval; HOD requests are department-bound; Class Advisor approval assigns the requested class and scoped permissions; Parent requests create an unverified student link that must be checked by an administrator before student records are visible.
-- Public registration options load active institution departments, programmes and classes without exposing private account data. A persistent per-client rate limit allows 20 signup attempts per hour and stores only a keyed IP hash, not raw IP addresses.
+- Public registration options load active institution departments, programmes and classes without exposing private account data. Persistent signup throttling allows 20 attempts per hour; persistent sign-in throttling allows 10 attempts per 15 minutes per IP/account pair and 120 attempts per 15 minutes per IP. Rate-limit records store keyed hashes, not raw IP addresses or email addresses.
 - Administrator review UI displays role-specific details, approves/rejects requests, and separately verifies parent/student relationships; registration decisions are audit logged.
 - College Admin user-management UI can assign Faculty to course scopes and Class Advisors to class scopes. Assignment creation is idempotent and prevents a second advisor from taking an occupied class.
 - Scoped RBAC now applies scope checks only to data permissions; self-service leave permissions and explicitly institution-wide grants are not accidentally blocked by a role's general scope type.
@@ -77,7 +77,7 @@ The latest verified code commit includes the complete role-aware registration an
 
 ## Remaining work before a production pilot
 
-- Invitation delivery, email verification, password reset, account recovery, MFA and persistent login throttling/lockout. Public signup throttling is implemented; sign-in throttling is still required.
+- Invitation delivery, email verification, password reset, account recovery and MFA. Public signup and persistent sign-in throttling are implemented; account recovery still needs a verified email-delivery provider and production-ready abuse controls.
 - Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
 - Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
 - Same-site frontend/API deployment configuration for refresh-cookie reliability.
@@ -113,3 +113,12 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - CI separately builds the local server configuration and starts it to verify the public signup page returns successfully.
 - Final CI now passes on the latest code commit, including the local Next.js server/signup route smoke test and Windows PowerShell parsing. The scripts have still **not** been executed on the user's own Windows laptop. Local Docker Desktop startup, first-admin creation, actual LAN access, backup restoration and real-device layout verification remain outstanding.
 
+
+
+## Sign-in abuse protection — 29 November 2026
+
+- Added a persistent authentication-attempt table and migration 0019.
+- Repeated sign-in attempts are throttled at 10 per 15 minutes for the same client/account pair and 120 per 15 minutes per client IP. The API returns HTTP 429 with a 15-minute Retry-After value.
+- IP and account identifiers are HMAC-keyed before storage; raw IP addresses and email addresses are not persisted in the rate-limit table.
+- A successful sign-in clears the matching client/account attempt history. Old attempt records are pruned after 24 hours.
+- Added an API regression test for the sign-in threshold. Full CI and dependency audit are being re-run on the resulting branch commit.
