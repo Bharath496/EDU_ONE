@@ -172,6 +172,7 @@ def create_staff_assignment(
         raise HTTPException(status_code=422, detail=f"User must have the {expected_role} role for this assignment")
     if not any(payload.permission in ROLE_PERMISSIONS.get(role, frozenset()) for role in roles):
         raise HTTPException(status_code=422, detail="The user's role does not grant this permission")
+    class_row = None
     if payload.scope_type == "class":
         class_row = db.scalar(select(AcademicClass).where(
             AcademicClass.id == payload.scope_id,
@@ -180,17 +181,30 @@ def create_staff_assignment(
         ))
         if class_row is None:
             raise HTTPException(status_code=422, detail="Class scope must belong to this institution")
+        if class_row.advisor_user_id and class_row.advisor_user_id != user.id:
+            raise HTTPException(status_code=409, detail="This class already has a different assigned advisor")
     if payload.scope_type == "course":
         course = db.scalar(select(AcademicCourse).where(
             AcademicCourse.id == payload.scope_id, AcademicCourse.institution_id == principal.institution.id,
         ))
         if course is None:
             raise HTTPException(status_code=422, detail="Course scope must belong to this institution")
+    existing = db.scalar(select(StaffAssignment).where(
+        StaffAssignment.institution_id == principal.institution.id,
+        StaffAssignment.user_id == user.id,
+        StaffAssignment.scope_type == payload.scope_type,
+        StaffAssignment.scope_id == payload.scope_id,
+        StaffAssignment.permission == payload.permission,
+    ))
+    if existing is not None:
+        return {"id": existing.id, "user_id": existing.user_id, "scope_type": existing.scope_type, "scope_id": existing.scope_id, "permission": existing.permission, "already_exists": True}
     assignment = StaffAssignment(
         institution_id=principal.institution.id, user_id=user.id,
         scope_type=payload.scope_type, scope_id=payload.scope_id, permission=payload.permission,
     )
     db.add(assignment)
+    if class_row is not None:
+        class_row.advisor_user_id = user.id
     db.flush()
     db.add(AuditEvent(
         institution_id=principal.institution.id, actor_user_id=principal.user.id,
