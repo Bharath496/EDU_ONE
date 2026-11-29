@@ -13,8 +13,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AuthSession, Institution, ParentStudentLink, StaffAssignment, StudentProfile, User
-from authorization import AccessContext, ROLE_PERMISSIONS
+from models import AuthSession, Institution, ParentStudentLink, StaffAssignment, StudentProfile, User, RegistrationRequest, UserRole, AuditEvent, Department
+from authorization import AccessContext, ROLE_PERMISSIONS, AuthorizationError, authorize
 from security import (
     create_access_token,
     create_refresh_token,
@@ -30,7 +30,166 @@ REFRESH_COOKIE = "eduone_refresh"
 REFRESH_DAYS = 7
 
 
-class LoginPayload(BaseModel):
+
+from models import RegistrationRequest, UserRole, AuditEvent, Department
+from authorization import AuthorizationError, authorize
+from security import hash_password
+
+PUBLIC_REGISTRATION_ROLES = (
+    "Student", "Parent", "Faculty", "HOD", "Class Advisor", "Principal",
+    "Vice Principal", "Exam Cell", "Accounts", "Librarian",
+    "Placement Officer", "HR", "Admissions", "Hostel Warden",
+    "Transport Coordinator", "Support Staff", "Staff",
+)
+
+
+class RegistrationPayload(BaseModel):
+    institution_code: str = Field(min_length=2, max_length=40)
+    full_name: str = Field(min_length=2, max_length=160)
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    password: str = Field(min_length=12, max_length=1024)
+    requested_role: str = Field(min_length=2, max_length=60)
+    department_id: str | None = None
+
+
+class RegistrationDecisionPayload(BaseModel):
+    decision: str = Field(pattern=r"^(approved|rejected)$")
+    review_note: str | None = Field(default=None, max_length=500)
+
+
+def _require_registration_admin(principal: AuthPrincipal) -> None:
+    try:
+        authorize(principal.access_context, permission="users.manage", resource_institution_id=principal.institution.id)
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=403, detail="Only an authorized institution administrator can review registrations") from exc
+
+
+def _registration_dict(row: RegistrationRequest) -> dict:
+    return {
+        "id": row.id, "name": row.full_name, "email": row.email,
+        "requested_role": row.requested_role, "department_id": row.department_id,
+        "status": row.status, "created_at": row.created_at.isoformat(),
+        "review_note": row.review_note,
+    }
+
+
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+def register(payload: RegistrationPayload, request: Request, db: Annotated[Session, Depends(get_db)]) -> dict:
+    _require_trusted_origin(request)
+    role = payload.requested_role.strip()
+    if role not in PUBLIC_REGISTRATION_ROLES:
+        raise HTTPException(status_code=422, detail="Select a valid institutional position")
+    institution = db.scalar(select(Institution).where(
+        Institution.code == payload.institution_code.strip().upper(),
+        Institution.is_active.is_(True),
+    ))
+    if institution is None:
+        raise HTTPException(status_code=400, detail="Unable to process registration for this institution")
+    email = payload.email.strip().lower()
+    if db.scalar(select(User.id).where(User.institution_id == institution.id, User.email == email)):
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+    if role == "HOD":
+        department = db.scalar(select(Department).where(
+            Department.id == payload.department_id,
+            Department.institution_id == institution.id,
+            Department.is_active.is_(True),
+        )) if payload.department_id else None
+        if department is None:
+            raise HTTPException(status_code=422, detail="HOD registrations require a valid department")
+    existing = db.scalar(select(RegistrationRequest).where(
+        RegistrationRequest.institution_id == institution.id,
+        RegistrationRequest.email == email,
+    ))
+    if existing and existing.status in {"pending", "approved"}:
+        raise HTTPException(status_code=409, detail="A registration request already exists for this email")
+    password_hash = hash_password(payload.password)
+    if existing:
+        existing.full_name = payload.full_name.strip()
+        existing.password_hash = password_hash
+        existing.requested_role = role
+        existing.department_id = payload.department_id if role == "HOD" else None
+        existing.status = "pending"
+        existing.reviewed_by = None
+        existing.reviewed_at = None
+        existing.review_note = None
+        row = existing
+    else:
+        row = RegistrationRequest(
+            institution_id=institution.id, email=email,
+            full_name=payload.full_name.strip(), password_hash=password_hash,
+            requested_role=role, department_id=payload.department_id if role == "HOD" else None,
+        )
+        db.add(row)
+    db.commit()
+    return {"message": "Registration submitted. Your account will be available after administrator approval.", "status": "pending"}
+
+
+@router.get("/registrations")
+def list_registration_requests(
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+    status_filter: str = "pending",
+) -> dict:
+    _require_registration_admin(principal)
+    if status_filter not in {"pending", "approved", "rejected", "all"}:
+        raise HTTPException(status_code=422, detail="Invalid registration status filter")
+    query = select(RegistrationRequest).where(RegistrationRequest.institution_id == principal.institution.id)
+    if status_filter != "all":
+        query = query.where(RegistrationRequest.status == status_filter)
+    rows = db.scalars(query.order_by(RegistrationRequest.created_at.desc()).limit(200)).all()
+    return {"items": [_registration_dict(row) for row in rows]}
+
+
+@router.post("/registrations/{registration_id}/decision")
+def decide_registration(
+    registration_id: str,
+    payload: RegistrationDecisionPayload,
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    _require_registration_admin(principal)
+    row = db.scalar(select(RegistrationRequest).where(
+        RegistrationRequest.id == registration_id,
+        RegistrationRequest.institution_id == principal.institution.id,
+    ))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Registration request not found")
+    if row.status != "pending":
+        raise HTTPException(status_code=409, detail="This registration has already been reviewed")
+    if payload.decision == "approved":
+        if db.scalar(select(User.id).where(User.institution_id == principal.institution.id, User.email == row.email)):
+            raise HTTPException(status_code=409, detail="An account with this email already exists")
+        if row.requested_role == "HOD":
+            department = db.scalar(select(Department).where(
+                Department.id == row.department_id,
+                Department.institution_id == principal.institution.id,
+                Department.is_active.is_(True),
+            ))
+            if department is None:
+                raise HTTPException(status_code=409, detail="The requested department is no longer available")
+        user = User(
+            institution_id=principal.institution.id, email=row.email,
+            full_name=row.full_name, password_hash=row.password_hash,
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserRole(
+            user_id=user.id, role=row.requested_role,
+            department_id=row.department_id if row.requested_role == "HOD" else None,
+        ))
+    row.status = payload.decision
+    row.reviewed_by = principal.user.id
+    row.reviewed_at = datetime.now(timezone.utc)
+    row.review_note = payload.review_note.strip() if payload.review_note else None
+    db.add(AuditEvent(
+        institution_id=principal.institution.id, actor_user_id=principal.user.id,
+        action=f"registration.{payload.decision}", resource_type="registration",
+        resource_id=row.id, details={"email": row.email, "role": row.requested_role},
+    ))
+    db.commit()
+    return _registration_dict(row)
+
+\nclass LoginPayload(BaseModel):
     institution_code: str = Field(min_length=2, max_length=40)
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=1024)
