@@ -29,6 +29,10 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     if (typeof window === 'undefined') return
     set({ isLoading: true })
     try {
+      if (process.env.NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED === 'true') {
+        localStorage.removeItem('eduone-demo-user')
+      }
+
       const demoUser = localStorage.getItem('eduone-demo-user')
       if (demoUser) {
         const user = JSON.parse(demoUser) as User
