@@ -76,7 +76,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 shadow-[0_1px_0_rgba(15,23,42,.04)] backdrop-blur-xl">
       <div className="flex h-16 items-center justify-between gap-3 px-4 lg:px-6">
         <Button variant="ghost" size="icon" onClick={onMenuClick} className="lg:hidden" aria-label="Open navigation">
           <Menu className="h-6 w-6" />
@@ -88,7 +88,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-10 w-full max-w-md justify-start gap-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                className="h-10 w-full max-w-md justify-start gap-2 rounded-xl border border-slate-200 bg-[#f7f8fc] text-slate-600 hover:bg-slate-100"
                 onClick={() => setSearchOpen(true)}
                 type="button"
               >
