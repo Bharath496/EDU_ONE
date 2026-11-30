@@ -130,14 +130,14 @@ export default function HomePage() {
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-indigo-200">
                 <Sparkles className="h-3.5 w-3.5" />
-                Portfolio-grade college operating system
+                Institutional college workspace
               </div>
               <h1 className="mt-5 max-w-4xl text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
                 One connected workspace for the core life of a college.
               </h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-slate-300 lg:text-lg">
-                EDU_ONE is an interactive multi-role demo built with Next.js, TypeScript and FastAPI.
-                The core workflows share one persisted local data layer, so actions actually affect the rest of the app.
+                EDU_ONE is an institutional workspace for students, faculty, parents and college teams.
+                Request access for your role; institution administrators review each registration before sign-in is enabled.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 {institutionalApiEnabled && <Button
@@ -160,7 +160,7 @@ export default function HomePage() {
                   onClick={() => document.getElementById('quick-access')?.scrollIntoView({ behavior: 'smooth' })}
                   className="border-white/20 bg-white/5 text-white hover:bg-white/10"
                 >
-                  Quick role access
+                  Demo role access
                 </Button>
               </div>
               {!institutionalApiEnabled && <p className="mt-4 max-w-xl text-sm text-amber-200">Institutional sign-in and registration are available when the connected local server is running. This hosted page is the browser-local demo.</p>}
@@ -187,7 +187,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="quick-access" className="mx-auto max-w-7xl scroll-mt-6 px-5 py-10 lg:px-8 lg:py-14">
+      {!institutionalApiEnabled && <section id="quick-access" className="mx-auto max-w-7xl scroll-mt-6 px-5 py-10 lg:px-8 lg:py-14">
         <div className="mb-6">
           <p className="text-sm font-semibold text-indigo-300">Demo access</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight">Choose a role and enter the app</h2>
@@ -217,7 +217,7 @@ export default function HomePage() {
             </Card>
           ))}
         </div>
-      </section>
+      </section>}
     </main>
   )
 }
