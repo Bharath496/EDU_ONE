@@ -51,9 +51,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   if (isLoading || !isAuthenticated || !user || !allowed) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f8fc]">
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-primary-600 text-xl font-bold text-white">E</div>
+          <div className="mx-auto flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-[#172554] text-xl font-bold text-white">E</div>
           <p className="mt-3 text-sm text-slate-500">
             {!isLoading && isAuthenticated && user && !allowed ? 'Returning to your workspace...' : 'Loading EDU_ONE...'}
           </p>
@@ -69,7 +69,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f7f8fc]">
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
