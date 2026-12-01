@@ -31,7 +31,7 @@ Keep these values in the API host's encrypted environment-variable settings. Do 
 | `EDUONE_SMTP_USERNAME` | Provider-dependent | SMTP authentication username |
 | `EDUONE_SMTP_PASSWORD` | Provider-dependent | SMTP authentication password / app password |
 | `EDUONE_SMTP_FROM` | Required for admin invitations | Verified sender address |
-| `EDUONE_SMTP_STARTTLS` | Recommended | Defaults to `true`; set `false` only for a provider that explicitly requires another secure SMTP mode |
+| `EDUONE_SMTP_STARTTLS` | Recommended | Defaults to `true` for SMTP submission such as port 587; set `false` only when using implicit TLS instead |\n| `EDUONE_SMTP_SSL` | Optional | Set `true` for implicit TLS, commonly port 465; leave `false` for STARTTLS |
 
 Do not set `EDUONE_DEMO_MODE=true` in production. Email invitation endpoints return HTTP 503 when mail delivery settings are missing or delivery fails. No invitation token is returned in the API response.
 
