@@ -814,7 +814,6 @@ class PlatformLoginAttempt(Base):
 class InstitutionApplication(Base):
     __tablename__ = "institution_applications"
     __table_args__ = (
-        UniqueConstraint("application_number", name="uq_institution_application_number"),
         Index("ix_institution_applications_status_created", "status", "created_at"),
         CheckConstraint("status IN ('submitted', 'under_review', 'info_requested', 'approved', 'rejected')", name="ck_institution_application_status"),
     )
@@ -864,7 +863,6 @@ class PlatformAuditEvent(Base):
 class CollegeAdminInvitation(Base):
     __tablename__ = "college_admin_invitations"
     __table_args__ = (
-        UniqueConstraint("token_hash", name="uq_college_admin_invitation_token"),
         Index("ix_college_admin_invitation_institution_status", "institution_id", "accepted_at", "expires_at"),
     )
 
