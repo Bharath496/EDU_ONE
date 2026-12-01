@@ -15,9 +15,29 @@ def _jwt_secret() -> str:
         raise RuntimeError("JWT_SECRET_KEY must contain at least 32 bytes")
     return secret
 
+PASSWORD_POLICY_MESSAGE = (
+    "Password must be at least 8 characters and include at least one uppercase letter, "
+    "one lowercase letter, one number, and one special character."
+)
+
+
+def validate_password(password: str) -> str:
+    """Enforce EDU_ONE's shared password policy for every newly set password."""
+    if len(password) < 8:
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    if not any("A" <= char <= "Z" for char in password):
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    if not any("a" <= char <= "z" for char in password):
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    if not any("0" <= char <= "9" for char in password):
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    if not any(not char.isalnum() and not char.isspace() for char in password):
+        raise ValueError(PASSWORD_POLICY_MESSAGE)
+    return password
+
+
 def hash_password(password: str) -> str:
-    if len(password) < 12:
-        raise ValueError("Password must contain at least 12 characters")
+    validate_password(password)
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
     return f"pbkdf2_sha256\u0024600000\u0024{salt.hex()}\u0024{digest.hex()}"
