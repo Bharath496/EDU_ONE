@@ -168,7 +168,7 @@ class ApiClient {
   }
 
   async verifyCollegeAdminInvitation(token: string) {
-    const response = await axios.get(`${API_BASE_URL}/v1/platform/invitations/verify`, { params: { token }, timeout: 10000 })
+    const response = await axios.post(`${API_BASE_URL}/v1/platform/invitations/verify`, { token }, { timeout: 10000 })
     return response.data
   }
 
