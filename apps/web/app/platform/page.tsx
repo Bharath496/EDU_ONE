@@ -8,7 +8,7 @@ import { api } from '@/lib/api'
 type Owner = { id: string; email: string; name: string; title: string; role: string }
 type Application = { id: string; application_number: string; institution_name: string; institution_type: string; official_email: string; official_website?: string; official_address: string; representative_name: string; representative_email: string; representative_phone: string; affiliation_details?: string; message?: string; status: string; review_note?: string; created_at: string }
 type Institution = { id: string; name: string; code: string; is_active: boolean; onboarding_status: string; created_at: string }
-type Audit = { id: string; action: string; resource_type: string; created_at: string; details: Record<string, unknown> }
+type Audit = { id: string; action: string; resource_type: string; resource_id?: string | null; created_at: string; details: Record<string, unknown> }
 
 export default function PlatformOwnerDashboard() {
   const router = useRouter()
