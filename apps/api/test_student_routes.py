@@ -42,7 +42,7 @@ def student_client(monkeypatch: pytest.MonkeyPatch):
                 institution_id=institution_id or college.id,
                 email=email,
                 full_name=email.split("@")[0].title(),
-                password_hash=hash_password("a-long-test-password"),
+                password_hash=hash_password("A-long-test-password1!"),
             )
             db.add(user)
             db.flush()

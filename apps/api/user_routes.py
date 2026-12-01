@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
@@ -13,7 +13,7 @@ from auth_routes import AuthPrincipal, get_current_principal
 from authorization import AuthorizationError, ROLE_PERMISSIONS, authorize
 from database import get_db
 from models import AcademicClass, AcademicCourse, AuditEvent, Department, ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole
-from security import hash_password
+from security import hash_password, validate_password
 
 router = APIRouter(prefix="/v1", tags=["user-administration"])
 
@@ -28,7 +28,13 @@ AssignableRole = Literal[
 class UserCreatePayload(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     full_name: str = Field(min_length=2, max_length=160)
-    password: str = Field(min_length=12, max_length=1024)
+    password: str = Field(min_length=8, max_length=1024)
+
+    @field_validator("password")
+    @classmethod
+    def enforce_password_policy(cls, value: str) -> str:
+        return validate_password(value)
+
     roles: list[AssignableRole] = Field(min_length=1, max_length=5)
     department_id: str | None = None
 

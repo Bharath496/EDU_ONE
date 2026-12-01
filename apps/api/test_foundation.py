@@ -11,10 +11,10 @@ from security import create_access_token, create_refresh_token, decode_access_to
 
 
 def test_password_hash_is_salted_and_verifiable() -> None:
-    first = hash_password("a-long-demo-password")
-    second = hash_password("a-long-demo-password")
+    first = hash_password("A-long-demo-password1!")
+    second = hash_password("A-long-demo-password1!")
     assert first != second
-    assert verify_password("a-long-demo-password", first)
+    assert verify_password("A-long-demo-password1!", first)
     assert not verify_password("wrong-password", first)
 
 
@@ -51,7 +51,7 @@ def test_tenant_aware_identity_schema_and_foreign_keys() -> None:
         session.flush()
         user = User(
             institution_id=college.id, email="faculty@example.edu",
-            full_name="Example Faculty", password_hash=hash_password("a-long-demo-password"),
+            full_name="Example Faculty", password_hash=hash_password("A-long-demo-password1!"),
         )
         session.add(user)
         session.flush()

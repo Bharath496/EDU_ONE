@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from database import get_engine
 
 from auth_routes import router as institutional_auth_router
+from platform_routes import router as platform_router
 from audit_routes import router as audit_router
 from analytics_routes import router as analytics_router
 from student_routes import router as student_router
@@ -92,6 +93,7 @@ app.add_middleware(
 )
 
 app.include_router(institutional_auth_router)
+app.include_router(platform_router)
 app.include_router(audit_router)
 app.include_router(analytics_router)
 app.include_router(student_router)

@@ -50,6 +50,7 @@ export default function HomePage() {
             <a href="#access" className="transition hover:text-indigo-700">Access & security</a>
           </nav>
           <div className="flex items-center gap-2">
+            <Link href="/apply-institution" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 lg:inline-flex">For institutions</Link>
             <Button variant="ghost" onClick={() => router.push('/auth/sign-in')} className="hidden text-slate-700 sm:inline-flex">Sign in</Button>
             <Button onClick={() => router.push('/auth/sign-up')} className="h-10 gap-2 rounded-xl bg-[#263b80] px-4 text-white shadow-sm hover:bg-[#1d2f69]">Request access <ArrowRight className="h-4 w-4" /></Button>
           </div>

@@ -75,12 +75,34 @@ These are CI results at the named commits, not a claim that every later commit h
 
 The latest verified code commit includes the complete role-aware registration and approval workflow, parent relationship verification, scoped Faculty/Class Advisor assignment, the scoped-permission correction, local server output, same-host API cookie behavior, demo/institutional route separation, and the existing academic, finance, attendance, examination, grading, library, placement, support and private file workflows. Frontend lint warnings in alerts/attendance and the avatar image component were also addressed. See [final Project CI run 46245120692](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120692) and [dependency audit run 46245120671](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120671).
 
+## Platform Owner and institution authorization foundation — 1 December 2026
+
+- Shared password policy updated: all newly created or reset passwords must be at least 8 characters and include uppercase, lowercase, a number and a special character. Backend validation is authoritative; signup and invitation forms mirror the rule. Existing credentials remain usable for sign-in until changed.
+
+
+A separate implementation branch, `platform-owner-foundation`, adds a platform layer that is independent of the institution-user system.
+
+- Platform Owner identity and sessions use their own tables and an explicitly typed access token; the platform token cannot authenticate against institutional routes, and institutional tokens cannot authenticate against platform-owner routes.
+- One-time operator bootstrap creates Bharath (`k.bharath6474@gmail.com`) with the display title Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
+- Public institution applications capture institution and authorized representative details. Applications are rate-limited and enter a human-review queue.
+- Platform Owner can mark applications under review, request information, approve or reject them with an audit record.
+- Approval creates an inactive institution tenant with `onboarding_status=awaiting_admin`; it does not fabricate users or student records.
+- Platform Owner can invite the first College Administrator using a hashed, single-use, 48-hour token delivered by SMTP. Acceptance creates the College Admin account and activates the institution.
+- Platform Owner can list institutions, suspend/reactivate active institutions with a reason, and inspect platform audit history. Platform privileges do not grant access to private institutional student, parent, staff, academic, finance, file or messaging records.
+- Frontend includes separate Platform Owner sign-in, database-backed owner console, public institution application form and first-admin invitation acceptance page.
+- Added migration 0020, focused API tests, setup documentation and safe environment placeholders. No additional third-party Python/npm package is required; invitation email uses Python's standard SMTP/TLS libraries.
+- Production migration, owner bootstrap, SMTP configuration and redeployment are not yet performed. The feature branch is not merged into `know-envi-rebuild` or `main`.
+
+### Platform onboarding configuration
+
+Required production configuration includes database/JWT secrets, exact trusted/CORS origins, `EDUONE_PUBLIC_URL`, and SMTP host/port/sender credentials. Use STARTTLS (for example port 587) or implicit TLS (for example port 465); do not disable transport encryption. See [Platform Owner setup](PLATFORM_OWNER_SETUP.md) and `.env.example`.
+
 ## Remaining work before a production pilot
 
-- Invitation delivery, email verification, password reset, account recovery and MFA. Public signup and persistent sign-in throttling are implemented; account recovery still needs a verified email-delivery provider and production-ready abuse controls.
+- College Admin invitation delivery is implemented through configured SMTP with single-use expiring tokens. Email verification for public institutional signups, owner/admin password reset, recovery, MFA, and production-ready abuse controls remain incomplete.
 - Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
 - Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
-- Same-site frontend/API deployment configuration for refresh-cookie reliability.
+- Same-site frontend/API deployment configuration for refresh-cookie reliability and production verification of the separate platform refresh-cookie path.
 - Private document storage, upload validation, malware scanning and short-lived download access.
 - Payment gateway checkout, signed provider webhooks and reconciliation; current finance verification is manual.
 - Email/SMS/push notification delivery.

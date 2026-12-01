@@ -10,6 +10,7 @@ class ApiClient {
   private client: AxiosInstance
   private refreshTokenPromise: Promise<string> | null = null
   private accessToken: string | null = null
+  private authMode: 'institution' | 'platform' | null = null
 
   constructor() {
     this.client = axios.create({
@@ -46,8 +47,9 @@ class ApiClient {
             originalRequest.headers.Authorization = `Bearer ${newToken}`
             return this.client(originalRequest)
           } catch (refreshError) {
+            const destination = this.authMode === 'platform' ? '/platform/sign-in' : '/auth/sign-in'
             this.clearAuth()
-            window.location.href = '/auth/sign-in'
+            window.location.href = destination
             return Promise.reject(refreshError)
           }
         }
@@ -59,13 +61,15 @@ class ApiClient {
 
   setAccessToken(token: string | null) {
     this.accessToken = token
+    this.authMode = token ? 'institution' : null
   }
 
   private async refreshAccessToken(): Promise<string> {
     if (this.refreshTokenPromise) return this.refreshTokenPromise
 
+    const refreshPath = this.authMode === 'platform' ? '/v1/platform/auth/refresh' : '/v1/auth/refresh'
     this.refreshTokenPromise = axios
-      .post(`${API_BASE_URL}/v1/auth/refresh`, {}, { withCredentials: true, timeout: 10000 })
+      .post(`${API_BASE_URL}${refreshPath}`, {}, { withCredentials: true, timeout: 10000 })
       .then((response) => {
         const token = response.data.access_token as string
         this.accessToken = token
@@ -85,8 +89,102 @@ class ApiClient {
     return this.refreshAccessToken()
   }
 
+  async loginPlatform(email: string, password: string) {
+    const response = await axios.post(
+      `${API_BASE_URL}/v1/platform/auth/login`,
+      { email, password },
+      { withCredentials: true, timeout: 15000 }
+    )
+    this.accessToken = response.data.access_token as string
+    this.authMode = 'platform'
+    return response.data
+  }
+
+  async refreshPlatformSession(): Promise<string> {
+    const response = await axios.post(
+      `${API_BASE_URL}/v1/platform/auth/refresh`,
+      {},
+      { withCredentials: true, timeout: 10000 }
+    )
+    const token = response.data.access_token as string
+    this.accessToken = token
+    this.authMode = 'platform'
+    return token
+  }
+
+  async getPlatformMe() {
+    const response = await this.client.get('/v1/platform/auth/me')
+    return response.data
+  }
+
+  async logoutPlatform() {
+    try {
+      await axios.post(`${API_BASE_URL}/v1/platform/auth/logout`, {}, { withCredentials: true, timeout: 10000 })
+    } finally {
+      this.accessToken = null
+      this.authMode = null
+    }
+  }
+
+  async submitInstitutionApplication(data: {
+    institution_name: string
+    institution_type: string
+    official_email: string
+    official_website?: string
+    official_address: string
+    representative_name: string
+    representative_email: string
+    representative_phone: string
+    affiliation_details?: string
+    message?: string
+  }) {
+    const response = await axios.post(`${API_BASE_URL}/v1/platform/applications`, data, { timeout: 20000 })
+    return response.data
+  }
+
+  async getPlatformApplications(status: 'submitted' | 'under_review' | 'info_requested' | 'approved' | 'rejected' | 'all' = 'submitted') {
+    const response = await this.client.get('/v1/platform/applications', { params: { status_filter: status } })
+    return response.data
+  }
+
+  async decidePlatformApplication(id: string, data: { decision: 'under_review' | 'info_requested' | 'approved' | 'rejected'; review_note?: string; institution_code?: string }) {
+    const response = await this.client.post(`/v1/platform/applications/${id}/decision`, data)
+    return response.data
+  }
+
+  async getPlatformInstitutions() {
+    const response = await this.client.get('/v1/platform/institutions')
+    return response.data
+  }
+
+  async setPlatformInstitutionStatus(id: string, data: { is_active: boolean; reason: string }) {
+    const response = await this.client.post(`/v1/platform/institutions/${id}/status`, data)
+    return response.data
+  }
+
+  async inviteFirstCollegeAdmin(id: string, data: { full_name: string; email: string }) {
+    const response = await this.client.post(`/v1/platform/institutions/${id}/admin-invitations`, data)
+    return response.data
+  }
+
+  async verifyCollegeAdminInvitation(token: string) {
+    const response = await axios.post(`${API_BASE_URL}/v1/platform/invitations/verify`, { token }, { timeout: 10000 })
+    return response.data
+  }
+
+  async acceptCollegeAdminInvitation(token: string, password: string) {
+    const response = await axios.post(`${API_BASE_URL}/v1/platform/invitations/accept`, { token, password }, { timeout: 15000 })
+    return response.data
+  }
+
+  async getPlatformAudit() {
+    const response = await this.client.get('/v1/platform/audit')
+    return response.data
+  }
+
   private clearAuth() {
     this.accessToken = null
+    this.authMode = null
     if (typeof window !== 'undefined') {
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
@@ -132,6 +230,7 @@ class ApiClient {
     )
     const { access_token, user } = response.data
     this.accessToken = access_token
+    this.authMode = 'institution'
     return { user, access_token }
   }
 

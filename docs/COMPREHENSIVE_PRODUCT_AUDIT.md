@@ -12,7 +12,7 @@ EDU_ONE is a multi-institution college workspace. The platform owner and each in
 The founder's requested display identity is:
 - Name: Bharath
 - Email: k.bharath6474@gmail.com
-- Display title: Founder & Chief Authorizer
+- Display title: Authorizer
 - System role: Platform Owner (also called Platform Super Admin in technical permissions)
 - Scope: platform-wide controls and institution authorization; no automatic right to inspect private student, staff, academic or financial records inside a college.
 
@@ -39,7 +39,7 @@ The source audit does not independently re-run the full test suite. Historical C
 
 ## Role-by-role user journey and needs
 
-### 1. Platform Owner / Founder & Chief Authorizer
+### 1. Platform Owner / Authorizer
 
 **Goal:** operate EDU_ONE as a service and decide which institutions are allowed to use it.
 
@@ -198,7 +198,7 @@ Required:
 
 ### P0 — Platform identity and college authorization
 1. Create separate platform identity/session model and platform login.
-2. Implement one-time owner bootstrap for Bharath / k.bharath6474@gmail.com with display title Founder & Chief Authorizer.
+2. Implement one-time owner bootstrap for Bharath / k.bharath6474@gmail.com with display title Authorizer.
 3. Implement institution application, review, approval/rejection and tenant provisioning.
 4. Implement first College Admin invitation and forced setup.
 5. Implement platform institution lifecycle routes, platform audit log and a real database-backed owner console.

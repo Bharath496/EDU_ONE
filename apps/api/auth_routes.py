@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from security import (
     hash_password,
     hash_refresh_token,
     verify_password,
+    validate_password,
 )
 
 router = APIRouter(prefix="/v1/auth", tags=["institutional-auth"])
@@ -347,7 +348,13 @@ class RegistrationPayload(BaseModel):
     institution_code: str = Field(min_length=2, max_length=40)
     full_name: str = Field(min_length=2, max_length=160)
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    password: str = Field(min_length=12, max_length=1024)
+    password: str = Field(min_length=8, max_length=1024)
+
+    @field_validator("password")
+    @classmethod
+    def enforce_password_policy(cls, value: str) -> str:
+        return validate_password(value)
+
     requested_role: str = Field(min_length=2, max_length=60)
     department_id: str | None = None
     class_id: str | None = None

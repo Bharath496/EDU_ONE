@@ -1,10 +1,10 @@
 # EDU_ONE
 
-EDU_ONE is a **portfolio-grade, multi-role college operating system demo** built with Next.js, TypeScript, Zustand and FastAPI.
+EDU_ONE is a **multi-institution college workspace** for academic administration, campus operations, communication and institution-specific services. The product is designed around separate colleges, server-side permissions and explicit approval workflows.
 
-The hosted frontend is designed to work at **₹0 required service cost** using GitHub Pages, static export and browser-persisted data. The repository also contains a tested FastAPI backend for local/API demonstration.
+The repository contains a Next.js/TypeScript frontend and a FastAPI/PostgreSQL institutional backend, with Alembic-managed schema migrations. It also retains an isolated browser-local experience for development and visual testing; that local experience is not the source of truth and must never be used for real institutional records.
 
-> EDU_ONE is a serious portfolio system, not a claim that a production student-information platform can safely run from browser storage. A real institutional deployment would need server-side identity, durable storage, tenant isolation, audit logs, privacy controls, secure files, backups, observability and payment-provider integration.
+> A successful build or API response does not by itself make a college system production-ready. Real institutional use also requires verified identity/recovery, tenant-isolation review, secure file storage, backups and restore drills, monitoring, privacy controls, support operations and finance-provider integration.
 
 ## API and demo safety modes
 
@@ -27,11 +27,15 @@ The institutional API requires `DATABASE_URL` and a strong `JWT_SECRET_KEY`. Run
 
 ## Live website
 
-GitHub Pages:
+Current hosted application:
 
 ```text
-https://bharath496.github.io/EDU_ONE/
+Frontend: https://edu-one-eta.vercel.app
+API:      https://edu-one-api.vercel.app
+API docs: https://edu-one-api.vercel.app/docs
 ```
+
+The GitHub Pages static output is optional and does not provide the institutional backend.
 
 Repository:
 
@@ -39,7 +43,7 @@ Repository:
 https://github.com/Bharath496/EDU_ONE
 ```
 
-No Vercel deployment is required.
+Vercel is used for the connected hosted frontend and API; GitHub Pages is an optional static export only.
 
 ## Demo roles
 
@@ -201,20 +205,24 @@ Financial reporting is role-restricted.
 - persistent support tickets
 - Staff/College Admin ticket-status management
 
-## Super Admin
+## Platform Owner and institution authorization
 
-Super Admin uses a separate persistent platform-demo store.
+The `platform-owner-foundation` branch adds a separate Platform Owner identity and database-backed institution onboarding. It is intentionally distinct from College Admin and does not inherit access to private institutional student, staff, academic or financial records.
 
-- fictional tenant management
-- add, activate and pause institutions
-- cross-tenant demo users
-- Staff accounts
-- illustrative plan ledger
-- platform analytics calculated from current demo data
-- platform settings
-- **Roles & Permissions matrix**
+- separate platform-owner sign-in and refresh sessions
+- public institution applications and owner review decisions
+- approve/reject/request-information workflow and tenant creation
+- first College Admin invitations with single-use expiring tokens
+- institution activation/suspension and platform audit history
+- one-time bootstrap for the founder account; no default password is committed
 
-The permission matrix controls module visibility for:
+This branch is a draft pull request and is not yet merged or deployed. The legacy browser-local platform store described in earlier UI paths is not an authority for real institutions.
+
+## Local development demo
+
+The isolated local experience provides fictional role shortcuts for development and layout testing. These accounts are not real institutional users and must not be exposed as production authentication.
+
+The permission matrix controls local-demo module visibility for:
 
 - College Admin
 - Faculty
@@ -238,6 +246,7 @@ The institutional API includes:
 
 - institution-scoped users, roles, staff assignments and verified parent/student links
 - password hashing, short-lived access tokens, rotating/revocable refresh sessions and HttpOnly cookies
+- shared new-password policy: at least 8 characters, with uppercase, lowercase, numeric and special characters
 - student profiles and tenant-aware course catalog/enrolments
 - attendance sessions, records and locking
 - exams, marks entry/publication, assignments, submissions and grading
@@ -379,7 +388,7 @@ EDU_ONE/
 
 ## Production boundary
 
-The institutional API is a development foundation, not a production-ready college ERP. Before real institutional use, complete an independent security review and operational readiness work, including:
+The institutional API and the new platform onboarding layer are development foundations, not a claim that open public onboarding or a regulated institutional production rollout is ready. Before real institutional use, complete an independent security review and operational readiness work, including:
 
 1. persistent login throttling/lockout, password reset/invitation delivery and optional MFA
 2. verification of tenant boundaries and resource scopes across every route and database relationship

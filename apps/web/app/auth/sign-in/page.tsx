@@ -91,6 +91,10 @@ export default function InstitutionalSignInPage() {
           </form>
 
           <p className="mt-5 text-center text-sm text-slate-500">New to EDU_ONE? <Link href="/auth/sign-up" className="font-semibold text-indigo-700 hover:text-indigo-800">Create an account</Link></p>
+          <div className="mt-4 flex flex-col items-center gap-2 text-xs">
+            <Link href="/platform/sign-in" className="font-semibold text-slate-700 hover:text-indigo-700">Platform Owner sign in</Link>
+            <Link href="/apply-institution" className="text-slate-500 hover:text-indigo-700">Represent an institution? Apply to join EDU_ONE</Link>
+          </div>
         </CardContent>
       </Card>
     </main>
