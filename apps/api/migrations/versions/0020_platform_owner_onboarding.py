@@ -13,7 +13,6 @@ def upgrade() -> None:
         "institutions",
         sa.Column("onboarding_status", sa.String(length=24), nullable=False, server_default="active"),
     )
-    op.alter_column("institutions", "onboarding_status", server_default=None)
 
     op.create_table(
         "platform_owners",
@@ -26,9 +25,6 @@ def upgrade() -> None:
         sa.Column("is_locked", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.alter_column("platform_owners", "display_title", server_default=None)
-    op.alter_column("platform_owners", "is_active", server_default=None)
-    op.alter_column("platform_owners", "is_locked", server_default=None)
 
     op.create_table(
         "platform_sessions",
@@ -73,7 +69,6 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint("status IN ('submitted', 'under_review', 'info_requested', 'approved', 'rejected')", name="ck_institution_application_status"),
     )
-    op.alter_column("institution_applications", "status", server_default=None)
     op.create_index("ix_institution_applications_status_created", "institution_applications", ["status", "created_at"])
 
     op.create_table(
