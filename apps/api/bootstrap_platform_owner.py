@@ -1,0 +1,55 @@
+"""One-time bootstrap for the first EDU_ONE Platform Owner.
+
+Run only after applying migrations. No default password is created or printed.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+
+from database import get_engine
+from models import PlatformOwner
+from security import hash_password
+
+
+def main() -> int:
+    if os.getenv("PLATFORM_BOOTSTRAP_CONFIRM") != "YES":
+        print("Set PLATFORM_BOOTSTRAP_CONFIRM=YES to confirm one-time platform owner bootstrap.", file=sys.stderr)
+        return 2
+
+    email = os.getenv("PLATFORM_OWNER_EMAIL", "k.bharath6474@gmail.com").strip().lower()
+    name = os.getenv("PLATFORM_OWNER_NAME", "Bharath").strip()
+    title = os.getenv("PLATFORM_OWNER_TITLE", "Founder & Chief Authorizer").strip()
+    password = os.getenv("PLATFORM_OWNER_PASSWORD", "")
+
+    if not email or not name or not title or len(password) < 12:
+        print("PLATFORM_OWNER_EMAIL, PLATFORM_OWNER_NAME, PLATFORM_OWNER_TITLE and a 12+ character PLATFORM_OWNER_PASSWORD are required.", file=sys.stderr)
+        return 2
+
+    with Session(get_engine()) as db:
+        existing_count = db.scalar(select(func.count()).select_from(PlatformOwner)) or 0
+        if existing_count:
+            print("Platform owner bootstrap is disabled because a platform owner already exists.", file=sys.stderr)
+            return 3
+        if db.scalar(select(PlatformOwner.id).where(PlatformOwner.email == email)):
+            print("A platform owner with this email already exists.", file=sys.stderr)
+            return 3
+        owner = PlatformOwner(
+            email=email,
+            full_name=name,
+            display_title=title,
+            password_hash=hash_password(password),
+            is_active=True,
+            is_locked=False,
+        )
+        db.add(owner)
+        db.commit()
+        print(f"Platform Owner account created for {email}. The password was not displayed.")
+        return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
