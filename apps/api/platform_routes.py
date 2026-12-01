@@ -194,18 +194,18 @@ def _audit(db: Session, owner_id: str | None, action: str, resource_type: str, r
 
 
 class PlatformLoginPayload(BaseModel):
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=1, max_length=1024)
 
 
 class InstitutionApplicationPayload(BaseModel):
     institution_name: str = Field(min_length=3, max_length=200)
     institution_type: str = Field(min_length=2, max_length=60)
-    official_email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    official_email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     official_website: str | None = Field(default=None, max_length=254)
     official_address: str = Field(min_length=8, max_length=1000)
     representative_name: str = Field(min_length=2, max_length=160)
-    representative_email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    representative_email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     representative_phone: str = Field(min_length=7, max_length=40)
     affiliation_details: str | None = Field(default=None, max_length=500)
     message: str | None = Field(default=None, max_length=2000)
@@ -224,7 +224,7 @@ class InstitutionStatusPayload(BaseModel):
 
 class AdminInvitationPayload(BaseModel):
     full_name: str = Field(min_length=2, max_length=160)
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class AcceptInvitationPayload(BaseModel):
