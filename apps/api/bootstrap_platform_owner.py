@@ -22,7 +22,7 @@ def main() -> int:
 
     email = os.getenv("PLATFORM_OWNER_EMAIL", "k.bharath6474@gmail.com").strip().lower()
     name = os.getenv("PLATFORM_OWNER_NAME", "Bharath").strip()
-    title = os.getenv("PLATFORM_OWNER_TITLE", "Founder & Chief Authorizer").strip()
+    title = os.getenv("PLATFORM_OWNER_TITLE", "Authorizer").strip()
     password = os.getenv("PLATFORM_OWNER_PASSWORD", "")
 
     if not email or not name or not title or len(password) < 12:
