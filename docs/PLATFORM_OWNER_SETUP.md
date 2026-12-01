@@ -72,7 +72,7 @@ The script refuses to run without the explicit confirmation flag and refuses to 
 1. A representative submits `POST /v1/platform/applications`.
 2. The Platform Owner reviews applications in the owner console.
 3. Approval requires an institution code and creates an inactive institution in `awaiting_admin`.
-4. The Platform Owner invites the first administrator. EDU_ONE sends a single-use, 48-hour invitation email.
+4. The Platform Owner invites the first administrator. EDU_ONE sends a single-use, 48-hour invitation email. The token is placed in the URL fragment, removed from the address bar after the page reads it, and sent to the API in a POST body rather than a URL query string.
 5. The invitee creates a password through the invitation page.
 6. EDU_ONE creates the institution-scoped `College Admin` user, activates the institution and records the onboarding event.
 7. The College Administrator signs in through the ordinary institutional sign-in page using the generated institution code.
@@ -91,7 +91,7 @@ Every review, activation and invitation action is written to platform audit hist
 - `GET /v1/platform/institutions` (Platform Owner only)
 - `POST /v1/platform/institutions/{id}/status` (Platform Owner only)
 - `POST /v1/platform/institutions/{id}/admin-invitations` (Platform Owner only)
-- `GET /v1/platform/invitations/verify?token=...`
+- `POST /v1/platform/invitations/verify` with `{ "token": "..." }` in the request body
 - `POST /v1/platform/invitations/accept`
 - `GET /v1/platform/audit` (Platform Owner only)
 
