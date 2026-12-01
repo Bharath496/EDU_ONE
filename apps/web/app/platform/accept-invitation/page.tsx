@@ -1,14 +1,12 @@
 'use client'
 
-import { FormEvent, Suspense, useEffect, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { FormEvent, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, KeyRound } from 'lucide-react'
 import { api } from '@/lib/api'
 
 function InvitationForm() {
-  const search = useSearchParams()
-  const token = search.get('token') || ''
+  const [token, setToken] = useState('')
   const [details, setDetails] = useState<any>(null)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -19,12 +17,20 @@ function InvitationForm() {
 
   useEffect(() => {
     let live = true
-    if (!token) { setError('Invitation token is missing.'); setLoading(false); return }
-    api.verifyCollegeAdminInvitation(token).then(data => { if (live) setDetails(data) }).catch((err: any) => {
+    const fragmentToken = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token')
+    const legacyQueryToken = new URLSearchParams(window.location.search).get('token')
+    const invitationToken = fragmentToken || legacyQueryToken || ''
+    if (window.location.hash || legacyQueryToken) {
+      // Remove the single-use credential from the address bar and browser history after reading it.
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+    setToken(invitationToken)
+    if (!invitationToken) { setError('Invitation token is missing.'); setLoading(false); return }
+    api.verifyCollegeAdminInvitation(invitationToken).then(data => { if (live) setDetails(data) }).catch((err: any) => {
       if (live) setError(err?.response?.data?.detail || 'This invitation is invalid or has expired.')
     }).finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [token])
+  }, [])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -52,5 +58,5 @@ function InvitationForm() {
 }
 
 export default function AcceptInvitationPage() {
-  return <main className="flex min-h-screen items-center justify-center bg-[#f5f7fb] px-5 py-10 text-slate-900"><section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700"><KeyRound className="h-6 w-6" /></div><p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-indigo-700">College administrator setup</p><h1 className="mt-2 text-2xl font-semibold">Accept your invitation</h1><p className="mt-2 text-sm leading-6 text-slate-500">Create your institution administrator password. This invitation can only be used once.</p><div className="mt-6"><Suspense fallback={<p className="text-sm text-slate-500">Loading...</p>}><InvitationForm /></Suspense></div></section></main>
+  return <main className="flex min-h-screen items-center justify-center bg-[#f5f7fb] px-5 py-10 text-slate-900"><section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700"><KeyRound className="h-6 w-6" /></div><p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-indigo-700">College administrator setup</p><h1 className="mt-2 text-2xl font-semibold">Accept your invitation</h1><p className="mt-2 text-sm leading-6 text-slate-500">Create your institution administrator password. This invitation can only be used once.</p><div className="mt-6"><InvitationForm /></div></section></main>
 }
