@@ -7,7 +7,7 @@ from security import PASSWORD_POLICY_MESSAGE, hash_password, validate_password, 
     "password",
     [
         "Abcdef1!",
-        "RoshanLike1@",  # representative shape; never use a real account password in tests
+        "ExamplePass1@",  # representative shape; never use a real account password in tests
         "XyZ12345#",
     ],
 )
