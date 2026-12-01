@@ -29,7 +29,7 @@ def platform_client(monkeypatch: pytest.MonkeyPatch):
         owner = PlatformOwner(
             email="k.bharath6474@gmail.com",
             full_name="Bharath",
-            display_title="Founder & Chief Authorizer",
+            display_title="Authorizer",
             password_hash=hash_password("owner-password-strong"),
         )
         db.add(owner)
@@ -80,7 +80,7 @@ def test_platform_owner_login_and_auth_boundary(platform_client) -> None:
     assert login.status_code == 200
     payload = login.json()
     assert payload["user"]["role"] == "Platform Owner"
-    assert payload["user"]["title"] == "Founder & Chief Authorizer"
+    assert payload["user"]["title"] == "Authorizer"
     assert "eduone_platform_refresh" in login.headers["set-cookie"]
     assert client.get("/v1/platform/auth/me", headers={"Authorization": f"Bearer {payload['access_token']}"}).status_code == 200
     # A platform token is never accepted by the institution identity API.
