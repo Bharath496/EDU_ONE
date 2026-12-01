@@ -201,6 +201,20 @@ def test_public_registration_stays_pending_and_cannot_login(auth_client) -> None
     assert login.json()["detail"] == "Your registration is awaiting administrator approval"
 
 
+def test_registration_rejects_password_missing_required_character_classes(auth_client) -> None:
+    client, _ = auth_client
+    response = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Weak Password Applicant",
+        "email": "weak.password@example.edu",
+        "password": "weakpassword",
+        "requested_role": "Student",
+        "registration_number": "STU-WEAK",
+        "semester": 1,
+    })
+    assert response.status_code == 422
+
+
 def test_registration_rejects_privileged_or_unknown_role(auth_client) -> None:
     client, _ = auth_client
     response = client.post("/v1/auth/register", json={
