@@ -137,7 +137,7 @@ def test_college_application_requires_owner_approval_and_admin_invitation(platfo
     assert invited.status_code == 202, invited.text
     assert invited.json()["email"] == "admin@northvalley.example"
 
-    verified = client.get("/v1/platform/invitations/verify", params={"token": captured["token"]})
+    verified = client.post("/v1/platform/invitations/verify", json={"token": captured["token"]})
     assert verified.status_code == 200
     assert verified.json()["institution_code"] == "NVC01"
 
