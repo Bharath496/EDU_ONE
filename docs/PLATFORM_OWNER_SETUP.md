@@ -7,7 +7,7 @@ This guide configures the separate EDU_ONE Platform Owner account and the instit
 Initial owner identity:
 - Name: Bharath
 - Email: k.bharath6474@gmail.com
-- Display title: Founder & Chief Authorizer
+- Display title: Authorizer
 - System identity: Platform Owner
 
 The platform owner is not an institution user. The owner signs in without an institution code. Platform APIs cannot use the institutional `User` token as a platform credential.
@@ -54,7 +54,7 @@ Set the following values only in a secure deployment shell or local secret manag
 PLATFORM_BOOTSTRAP_CONFIRM=YES
 PLATFORM_OWNER_EMAIL=k.bharath6474@gmail.com
 PLATFORM_OWNER_NAME=Bharath
-PLATFORM_OWNER_TITLE=Founder & Chief Authorizer
+PLATFORM_OWNER_TITLE=Authorizer
 PLATFORM_OWNER_PASSWORD=<choose-a-unique-strong-password-of-at-least-12-characters>
 ```
 
