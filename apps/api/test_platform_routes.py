@@ -30,7 +30,7 @@ def platform_client(monkeypatch: pytest.MonkeyPatch):
             email="k.bharath6474@gmail.com",
             full_name="Bharath",
             display_title="Authorizer",
-            password_hash=hash_password("owner-password-strong"),
+            password_hash=hash_password("Owner-password-strong1!"),
         )
         db.add(owner)
         db.commit()
@@ -50,7 +50,7 @@ def platform_client(monkeypatch: pytest.MonkeyPatch):
 def _owner_token(client: TestClient) -> str:
     response = client.post("/v1/platform/auth/login", json={
         "email": "K.BHARATH6474@gmail.com",
-        "password": "owner-password-strong",
+        "password": "Owner-password-strong1!",
     })
     assert response.status_code == 200, response.text
     return response.json()["access_token"]
@@ -75,7 +75,7 @@ def test_platform_owner_login_and_auth_boundary(platform_client) -> None:
     client, _, _ = platform_client
     login = client.post("/v1/platform/auth/login", json={
         "email": "k.bharath6474@gmail.com",
-        "password": "owner-password-strong",
+        "password": "Owner-password-strong1!",
     })
     assert login.status_code == 200
     payload = login.json()
@@ -143,7 +143,7 @@ def test_college_application_requires_owner_approval_and_admin_invitation(platfo
 
     accepted = client.post("/v1/platform/invitations/accept", json={
         "token": captured["token"],
-        "password": "college-admin-password",
+        "password": "College-admin-password1!",
     })
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["institution_code"] == "NVC01"
@@ -161,7 +161,7 @@ def test_college_application_requires_owner_approval_and_admin_invitation(platfo
     login = client.post("/v1/auth/login", json={
         "institution_code": "NVC01",
         "email": "admin@northvalley.example",
-        "password": "college-admin-password",
+        "password": "College-admin-password1!",
     })
     assert login.status_code == 200, login.text
     assert login.json()["user"]["role"] == "College Admin"
@@ -177,7 +177,7 @@ def test_institutional_token_cannot_access_platform_owner_routes(platform_client
             institution_id=college.id,
             email="staff@separate.example",
             full_name="Institution Staff",
-            password_hash=hash_password("institution-password-strong"),
+            password_hash=hash_password("Institution-password-strong1!"),
         )
         db.add(user)
         db.flush()
@@ -187,7 +187,7 @@ def test_institutional_token_cannot_access_platform_owner_routes(platform_client
     login = client.post("/v1/auth/login", json={
         "institution_code": "SEP01",
         "email": "staff@separate.example",
-        "password": "institution-password-strong",
+        "password": "Institution-password-strong1!",
     })
     assert login.status_code == 200
     response = client.get("/v1/platform/auth/me", headers={"Authorization": f"Bearer {login.json()['access_token']}"})
@@ -231,6 +231,6 @@ def test_invitation_is_not_accepted_twice(platform_client, monkeypatch: pytest.M
         json={"full_name": "Admin", "email": "admin2@northvalley.example"},
     )
     assert invite.status_code == 202
-    payload = {"token": captured["token"], "password": "another-admin-password"}
+    payload = {"token": captured["token"], "password": "Another-admin-password1!"}
     assert client.post("/v1/platform/invitations/accept", json=payload).status_code == 200
     assert client.post("/v1/platform/invitations/accept", json=payload).status_code == 404
