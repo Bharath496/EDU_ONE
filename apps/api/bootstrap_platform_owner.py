@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from database import get_engine
 from models import PlatformOwner
-from security import hash_password
+from security import hash_password, PASSWORD_POLICY_MESSAGE
 
 
 def main() -> int:
@@ -25,8 +25,13 @@ def main() -> int:
     title = os.getenv("PLATFORM_OWNER_TITLE", "Authorizer").strip()
     password = os.getenv("PLATFORM_OWNER_PASSWORD", "")
 
-    if not email or not name or not title or len(password) < 12:
-        print("PLATFORM_OWNER_EMAIL, PLATFORM_OWNER_NAME, PLATFORM_OWNER_TITLE and a 12+ character PLATFORM_OWNER_PASSWORD are required.", file=sys.stderr)
+    if not email or not name or not title:
+        print("PLATFORM_OWNER_EMAIL, PLATFORM_OWNER_NAME and PLATFORM_OWNER_TITLE are required.", file=sys.stderr)
+        return 2
+    try:
+        password_hash = hash_password(password)
+    except ValueError:
+        print(PASSWORD_POLICY_MESSAGE, file=sys.stderr)
         return 2
 
     with Session(get_engine()) as db:
@@ -41,7 +46,7 @@ def main() -> int:
             email=email,
             full_name=name,
             display_title=title,
-            password_hash=hash_password(password),
+            password_hash=password_hash,
             is_active=True,
             is_locked=False,
         )
