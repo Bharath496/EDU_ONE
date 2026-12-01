@@ -43,7 +43,6 @@ class ApiClient {
           originalRequest._retry = true
 
           try {
-            const sessionMode = this.authMode
             const newToken = await this.refreshAccessToken()
             originalRequest.headers.Authorization = `Bearer ${newToken}`
             return this.client(originalRequest)
