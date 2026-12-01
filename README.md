@@ -246,6 +246,7 @@ The institutional API includes:
 
 - institution-scoped users, roles, staff assignments and verified parent/student links
 - password hashing, short-lived access tokens, rotating/revocable refresh sessions and HttpOnly cookies
+- shared new-password policy: at least 8 characters, with uppercase, lowercase, numeric and special characters
 - student profiles and tenant-aware course catalog/enrolments
 - attendance sessions, records and locking
 - exams, marks entry/publication, assignments, submissions and grading
