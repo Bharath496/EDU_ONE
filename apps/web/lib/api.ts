@@ -10,6 +10,7 @@ class ApiClient {
   private client: AxiosInstance
   private refreshTokenPromise: Promise<string> | null = null
   private accessToken: string | null = null
+  private authMode: 'institution' | 'platform' | null = null
 
   constructor() {
     this.client = axios.create({
@@ -42,12 +43,14 @@ class ApiClient {
           originalRequest._retry = true
 
           try {
+            const sessionMode = this.authMode
             const newToken = await this.refreshAccessToken()
             originalRequest.headers.Authorization = `Bearer ${newToken}`
             return this.client(originalRequest)
           } catch (refreshError) {
+            const destination = this.authMode === 'platform' ? '/platform/sign-in' : '/auth/sign-in'
             this.clearAuth()
-            window.location.href = '/auth/sign-in'
+            window.location.href = destination
             return Promise.reject(refreshError)
           }
         }
@@ -59,13 +62,15 @@ class ApiClient {
 
   setAccessToken(token: string | null) {
     this.accessToken = token
+    this.authMode = token ? 'institution' : null
   }
 
   private async refreshAccessToken(): Promise<string> {
     if (this.refreshTokenPromise) return this.refreshTokenPromise
 
+    const refreshPath = this.authMode === 'platform' ? '/v1/platform/auth/refresh' : '/v1/auth/refresh'
     this.refreshTokenPromise = axios
-      .post(`${API_BASE_URL}/v1/auth/refresh`, {}, { withCredentials: true, timeout: 10000 })
+      .post(`${API_BASE_URL}${refreshPath}`, {}, { withCredentials: true, timeout: 10000 })
       .then((response) => {
         const token = response.data.access_token as string
         this.accessToken = token
@@ -92,6 +97,7 @@ class ApiClient {
       { withCredentials: true, timeout: 15000 }
     )
     this.accessToken = response.data.access_token as string
+    this.authMode = 'platform'
     return response.data
   }
 
@@ -103,6 +109,7 @@ class ApiClient {
     )
     const token = response.data.access_token as string
     this.accessToken = token
+    this.authMode = 'platform'
     return token
   }
 
@@ -116,6 +123,7 @@ class ApiClient {
       await axios.post(`${API_BASE_URL}/v1/platform/auth/logout`, {}, { withCredentials: true, timeout: 10000 })
     } finally {
       this.accessToken = null
+      this.authMode = null
     }
   }
 
@@ -177,6 +185,7 @@ class ApiClient {
 
   private clearAuth() {
     this.accessToken = null
+    this.authMode = null
     if (typeof window !== 'undefined') {
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
@@ -222,6 +231,7 @@ class ApiClient {
     )
     const { access_token, user } = response.data
     this.accessToken = access_token
+    this.authMode = 'institution'
     return { user, access_token }
   }
 
