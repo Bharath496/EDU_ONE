@@ -89,17 +89,17 @@ def test_class_advisor_and_hod_access_is_scoped_to_assigned_class_and_department
 
     hod = client.post("/v1/users", headers=admin, json={
         "email": "hod@structure.edu", "full_name": "Department HOD",
-        "password": "a-strong-test-password", "roles": ["HOD"], "department_id": department_id,
+        "password": "A-strong-test-password1!", "roles": ["HOD"], "department_id": department_id,
     })
     assert hod.status_code == 201
     advisor = client.post("/v1/users", headers=admin, json={
         "email": "advisor@structure.edu", "full_name": "Class Advisor",
-        "password": "a-strong-test-password", "roles": ["Class Advisor"],
+        "password": "A-strong-test-password1!", "roles": ["Class Advisor"],
     })
     assert advisor.status_code == 201
     student = client.post("/v1/users", headers=admin, json={
         "email": "student@structure.edu", "full_name": "Student One",
-        "password": "a-strong-test-password", "roles": ["Student"],
+        "password": "A-strong-test-password1!", "roles": ["Student"],
     })
     assert student.status_code == 201
 
@@ -127,7 +127,7 @@ def test_student_and_course_profiles_reject_unknown_class_ids(structure_client) 
     admin = headers(ids["admin"], ids["college"], "College Admin")
     student = client.post("/v1/users", headers=admin, json={
         "email": "student2@structure.edu", "full_name": "Student Two",
-        "password": "a-strong-test-password", "roles": ["Student"],
+        "password": "A-strong-test-password1!", "roles": ["Student"],
     }).json()
     profile = client.post("/v1/students", headers=admin, json={
         "user_id": student["id"], "registration_number": "CS002", "class_id": "not-a-class",
