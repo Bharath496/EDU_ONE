@@ -38,7 +38,7 @@ from models import (
     User,
     UserRole,
 )
-from security import create_refresh_token, hash_password, hash_refresh_token, verify_password, _jwt_secret
+from security import create_refresh_token, hash_password, hash_refresh_token, verify_password, validate_password, _jwt_secret
 
 router = APIRouter(prefix="/v1/platform", tags=["platform-owner"])
 bearer = HTTPBearer(auto_error=False)
@@ -238,7 +238,6 @@ class AcceptInvitationPayload(BaseModel):
     @field_validator("password")
     @classmethod
     def enforce_password_policy(cls, value: str) -> str:
-        from security import validate_password
         return validate_password(value)
 
 
