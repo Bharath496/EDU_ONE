@@ -68,6 +68,17 @@ def test_admin_can_create_staff_user_without_exposing_password_hash(admin_client
     assert "password_hash" not in response.json()
 
 
+def test_admin_user_creation_rejects_password_without_required_character_classes(admin_client) -> None:
+    client, headers, _ = admin_client
+    response = client.post("/v1/users", headers=headers, json={
+        "email": "weak-password@users.edu",
+        "full_name": "Weak Password User",
+        "password": "weakpassword",
+        "roles": ["Faculty"],
+    })
+    assert response.status_code == 422
+
+
 def test_admin_cannot_create_another_college_admin_or_super_admin(admin_client) -> None:
     client, headers, _ = admin_client
     for role in ["College Admin", "Super Admin"]:
