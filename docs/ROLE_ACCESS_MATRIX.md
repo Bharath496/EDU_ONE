@@ -1,10 +1,10 @@
 # EDU_ONE role and data-scope matrix
 
-This matrix describes the current institutional API permission model. The server-side checks are authoritative; hiding a menu item in the frontend is not a security control.
+This matrix describes the platform-level and institutional permission boundaries. The server-side checks are authoritative; hiding a menu item in the frontend is not a security control. Platform Owner identities are stored separately from institution users.
 
 | Role | Current access model | Main capabilities |
 |---|---|---|
-| Super Admin | Platform-only. No automatic access to a college's records. | Platform/institution administration permissions are reserved for future platform-level routes. |
+| Platform Owner (display title: Founder & Chief Authorizer) | Separate platform identity and platform-only token. No institution code and no automatic access to college records. | Review college applications; approve/reject/request information; create institution tenants; issue first College Admin invitations; activate/suspend institutions; review platform audit history. Initial owner is created only by the one-time operator bootstrap. |
 | College Admin | Institution-wide within the signed-in institution. | User provisioning, student/faculty administration, academics, attendance, exams/results, finance, library, placements, notices, support, reports, audit access, institution-wide leave review, grading-policy and exam-eligibility policy configuration. |
 | Principal / Vice Principal | Institution-wide read access for permitted academic and operational areas. | Read student/faculty/academic/attendance/exam/marks/fee records, reports, publish notices, manage support and review leave requests. No general finance verification grant. |
 | HOD | Department-scoped. The department is attached to the HOD role grant. | Read department students/faculty/academics, manage scoped attendance/marks/assignments, reports, notices, their own leave requests and review student leave requests only within their assigned department. |
@@ -34,7 +34,7 @@ This matrix describes the current institutional API permission model. The server
 - GPA/CGPA uses only the institution's saved grading bands and published exam results. A course is complete only when its published exam weights total 100%; incomplete courses keep the relevant GPA provisional.
 - Hall tickets are visible only to the student or a verified linked parent. Exam Cell issuance requires a published exam and an institution-configured eligibility policy; held tickets include explicit attendance/fee reasons. Seating requires an issued ticket and unique room/seat allocation.
 - Assignment files are private; downloads require the owning student, a verified linked parent, or staff with the matching course scope. Public file URLs are not exposed.
-- A Super Admin does not become a College Admin merely by being a platform administrator.
+- A Platform Owner does not become a College Admin merely by being a platform administrator. Platform and institutional access tokens are not interchangeable.
 - Unsupported or unassigned scopes fail closed.
 
 ## Known limitations
@@ -46,7 +46,7 @@ This matrix describes the current institutional API permission model. The server
 - Assignment uploads currently use a private local volume with content-type/signature checks. Production object storage, malware scanning, retention policies and tested backups are still required.
 - Hostel and transport student access needs explicit allocation models before any student lookup is granted.
 - Support ticket assignment filters and full staff workload management need further hardening. HOD and Class Advisor leave review is scoped in the API and surfaced in the institutional UI; end-to-end role-scope testing remains part of the final pilot review.
-- Platform Super Admin institution lifecycle routes and cross-tenant audit reporting are not implemented.
+- Platform onboarding and institution lifecycle routes are implemented in the platform-owner foundation branch. Public application evidence upload, formal domain verification, public application status tracking, MFA, password recovery and broader platform-staff delegation remain incomplete.
 - Multi-role UI selection/active-role switching is not yet complete even though the API can store multiple role grants.
 
 Do not broaden a role's access to solve a missing UI workflow. Add a specific server-side permission and data scope, then test both the allowed and denied cases.
