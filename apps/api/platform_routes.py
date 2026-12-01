@@ -227,6 +227,10 @@ class AdminInvitationPayload(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+class VerifyInvitationPayload(BaseModel):
+    token: str = Field(min_length=30, max_length=200)
+
+
 class AcceptInvitationPayload(BaseModel):
     token: str = Field(min_length=30, max_length=200)
     password: str = Field(min_length=12, max_length=1024)
@@ -545,7 +549,7 @@ def _send_admin_invitation(to_email: str, full_name: str, institution_name: str,
     base_url = os.getenv("EDUONE_PUBLIC_URL", "").strip().rstrip("/")
     if not base_url:
         raise RuntimeError("EDUONE_PUBLIC_URL is not configured")
-    invitation_url = base_url + "/platform/accept-invitation?token=" + raw_token
+    invitation_url = base_url + "/platform/accept-invitation#token=" + raw_token
     body = (
         f"Hello {full_name},\n\n"
         f"You have been invited to become the first College Administrator for {institution_name} ({institution_code}) on EDU_ONE.\n\n"
@@ -599,9 +603,9 @@ def invite_first_college_admin(
     return {"status": "sent", "email": email, "expires_at": invitation.expires_at.isoformat(), "message": "A single-use administrator setup link has been emailed."}
 
 
-@router.get("/invitations/verify")
-def verify_admin_invitation(token: str = Query(min_length=30, max_length=200), db: Session = Depends(get_db)) -> dict:
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+@router.post("/invitations/verify")
+def verify_admin_invitation(payload: VerifyInvitationPayload, db: Session = Depends(get_db)) -> dict:
+    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
     invitation = db.scalar(select(CollegeAdminInvitation).where(CollegeAdminInvitation.token_hash == token_hash))
     if invitation is None or invitation.accepted_at is not None:
         raise HTTPException(status_code=404, detail="Invitation is invalid or has already been used")
