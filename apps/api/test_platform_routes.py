@@ -209,6 +209,15 @@ def test_approved_application_requires_unique_institution_code(platform_client) 
     assert no_code.status_code == 422
 
 
+def test_admin_invitation_rejects_password_missing_required_character_classes(platform_client) -> None:
+    client, _, _ = platform_client
+    response = client.post("/v1/platform/invitations/accept", json={
+        "token": "x" * 48,
+        "password": "weakpassword",
+    })
+    assert response.status_code == 422
+
+
 def test_invitation_is_not_accepted_twice(platform_client, monkeypatch: pytest.MonkeyPatch) -> None:
     import platform_routes
 
