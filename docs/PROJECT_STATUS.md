@@ -80,7 +80,7 @@ The latest verified code commit includes the complete role-aware registration an
 A separate implementation branch, `platform-owner-foundation`, adds a platform layer that is independent of the institution-user system.
 
 - Platform Owner identity and sessions use their own tables and an explicitly typed access token; the platform token cannot authenticate against institutional routes, and institutional tokens cannot authenticate against platform-owner routes.
-- One-time operator bootstrap creates Bharath (`k.bharath6474@gmail.com`) with the display title Founder & Chief Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
+- One-time operator bootstrap creates Bharath (`k.bharath6474@gmail.com`) with the display title Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
 - Public institution applications capture institution and authorized representative details. Applications are rate-limited and enter a human-review queue.
 - Platform Owner can mark applications under review, request information, approve or reject them with an audit record.
 - Approval creates an inactive institution tenant with `onboarding_status=awaiting_admin`; it does not fabricate users or student records.
