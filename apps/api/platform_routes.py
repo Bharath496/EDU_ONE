@@ -520,18 +520,25 @@ def _smtp_send(to_email: str, subject: str, body: str) -> None:
     port = int(os.getenv("EDUONE_SMTP_PORT", "587"))
     username = os.getenv("EDUONE_SMTP_USERNAME", "").strip()
     password = os.getenv("EDUONE_SMTP_PASSWORD", "")
+    use_ssl = os.getenv("EDUONE_SMTP_SSL", "false").strip().lower() in {"1", "true", "yes"}
     use_starttls = os.getenv("EDUONE_SMTP_STARTTLS", "true").strip().lower() not in {"0", "false", "no"}
     message = EmailMessage()
     message["Subject"] = subject
     message["From"] = sender
     message["To"] = to_email
     message.set_content(body)
-    with smtplib.SMTP(host, port, timeout=15) as smtp:
-        if use_starttls:
-            smtp.starttls(context=ssl.create_default_context())
-        if username:
-            smtp.login(username, password)
-        smtp.send_message(message)
+    if use_ssl:
+        with smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context()) as smtp:
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=15) as smtp:
+            if use_starttls:
+                smtp.starttls(context=ssl.create_default_context())
+            if username:
+                smtp.login(username, password)
+            smtp.send_message(message)
 
 
 def _send_admin_invitation(to_email: str, full_name: str, institution_name: str, institution_code: str, raw_token: str) -> None:
