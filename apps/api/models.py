@@ -28,6 +28,7 @@ class Institution(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     code: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    onboarding_status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     users: Mapped[list["User"]] = relationship(back_populates="institution")
@@ -769,3 +770,110 @@ class RegistrationRequest(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PlatformOwner(Base):
+    """Platform-level identity, intentionally separate from institution users."""
+    __tablename__ = "platform_owners"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email: Mapped[str] = mapped_column(String(254), nullable=False, unique=True)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    display_title: Mapped[str] = mapped_column(String(120), nullable=False, default="Platform Owner")
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PlatformSession(Base):
+    __tablename__ = "platform_sessions"
+    __table_args__ = (Index("ix_platform_sessions_owner_expiry", "owner_id", "expires_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("platform_owners.id", ondelete="CASCADE"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PlatformLoginAttempt(Base):
+    __tablename__ = "platform_login_attempts"
+    __table_args__ = (
+        Index("ix_platform_login_ip_created", "ip_hash", "created_at"),
+        Index("ix_platform_login_account_created", "account_hash", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    account_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class InstitutionApplication(Base):
+    __tablename__ = "institution_applications"
+    __table_args__ = (
+        UniqueConstraint("application_number", name="uq_institution_application_number"),
+        Index("ix_institution_applications_status_created", "status", "created_at"),
+        CheckConstraint("status IN ('submitted', 'under_review', 'info_requested', 'approved', 'rejected')", name="ck_institution_application_status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    application_number: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)
+    institution_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    institution_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    official_email: Mapped[str] = mapped_column(String(254), nullable=False)
+    official_website: Mapped[str | None] = mapped_column(String(254))
+    official_address: Mapped[str] = mapped_column(String(1000), nullable=False)
+    representative_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    representative_email: Mapped[str] = mapped_column(String(254), nullable=False)
+    representative_phone: Mapped[str] = mapped_column(String(40), nullable=False)
+    affiliation_details: Mapped[str | None] = mapped_column(String(500))
+    message: Mapped[str | None] = mapped_column(String(2000))
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="submitted")
+    review_note: Mapped[str | None] = mapped_column(String(1000))
+    reviewed_by_owner_id: Mapped[str | None] = mapped_column(ForeignKey("platform_owners.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    institution_id: Mapped[str | None] = mapped_column(ForeignKey("institutions.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PlatformApplicationAttempt(Base):
+    __tablename__ = "platform_application_attempts"
+    __table_args__ = (Index("ix_platform_application_ip_created", "ip_hash", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    ip_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class PlatformAuditEvent(Base):
+    __tablename__ = "platform_audit_events"
+    __table_args__ = (Index("ix_platform_audit_created", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    actor_owner_id: Mapped[str | None] = mapped_column(ForeignKey("platform_owners.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(100), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(String(36))
+    details: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class CollegeAdminInvitation(Base):
+    __tablename__ = "college_admin_invitations"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_college_admin_invitation_token"),
+        Index("ix_college_admin_invitation_institution_status", "institution_id", "accepted_at", "expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    institution_id: Mapped[str] = mapped_column(ForeignKey("institutions.id", ondelete="RESTRICT"), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_by_owner_id: Mapped[str] = mapped_column(ForeignKey("platform_owners.id", ondelete="RESTRICT"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
