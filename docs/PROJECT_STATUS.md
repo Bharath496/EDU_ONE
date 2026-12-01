@@ -77,6 +77,9 @@ The latest verified code commit includes the complete role-aware registration an
 
 ## Platform Owner and institution authorization foundation — 1 December 2026
 
+- Shared password policy updated: all newly created or reset passwords must be at least 8 characters and include uppercase, lowercase, a number and a special character. Backend validation is authoritative; signup and invitation forms mirror the rule. Existing credentials remain usable for sign-in until changed.
+
+
 A separate implementation branch, `platform-owner-foundation`, adds a platform layer that is independent of the institution-user system.
 
 - Platform Owner identity and sessions use their own tables and an explicitly typed access token; the platform token cannot authenticate against institutional routes, and institutional tokens cannot authenticate against platform-owner routes.
