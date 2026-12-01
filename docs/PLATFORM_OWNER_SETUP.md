@@ -46,6 +46,10 @@ alembic upgrade head
 
 Existing institutions receive `onboarding_status=active` so the current ABC College setup is preserved. A newly approved institution is created inactive with `onboarding_status=awaiting_admin`. Public institutional signup and login remain unavailable until the first College Administrator has accepted the invitation.
 
+## Password policy
+
+Every newly set EDU_ONE password must contain at least 8 characters, including at least one uppercase letter, one lowercase letter, one number and one special character. Whitespace alone does not count as a special character. The backend enforces this rule for institutional signup, first College Admin invitation acceptance and owner bootstrap; the frontend shows the same requirements. Existing passwords can still be used to sign in until they are changed.
+
 ## One-time owner bootstrap
 
 Set the following values only in a secure deployment shell or local secret manager. Do not paste the password into source control or a chat transcript.
@@ -55,7 +59,7 @@ PLATFORM_BOOTSTRAP_CONFIRM=YES
 PLATFORM_OWNER_EMAIL=k.bharath6474@gmail.com
 PLATFORM_OWNER_NAME=Bharath
 PLATFORM_OWNER_TITLE=Authorizer
-PLATFORM_OWNER_PASSWORD=<choose-a-unique-strong-password-of-at-least-12-characters>
+PLATFORM_OWNER_PASSWORD=<choose-a-unique-password-meeting-the-8-character-complexity-policy>
 ```
 
 Then run:
