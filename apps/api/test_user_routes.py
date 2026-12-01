@@ -61,7 +61,7 @@ def test_admin_can_create_staff_user_without_exposing_password_hash(admin_client
     client, headers, _ = admin_client
     response = client.post("/v1/users", headers=headers, json={
         "email": "faculty@users.edu", "full_name": "New Faculty",
-        "password": "a-strong-test-password", "roles": ["Faculty"],
+        "password": "A-strong-test-password1!", "roles": ["Faculty"],
     })
     assert response.status_code == 201
     assert response.json()["email"] == "faculty@users.edu"
@@ -74,7 +74,7 @@ def test_admin_cannot_create_another_college_admin_or_super_admin(admin_client) 
         response = client.post("/v1/users", headers=headers, json={
             "email": f"{role.lower().replace(' ', '-')}@users.edu",
             "full_name": "Escalation Attempt",
-            "password": "a-strong-test-password", "roles": [role],
+            "password": "A-strong-test-password1!", "roles": [role],
         })
         assert response.status_code == 422
 
@@ -83,7 +83,7 @@ def test_admin_can_assign_faculty_to_course(admin_client) -> None:
     client, headers, _ = admin_client
     faculty = client.post("/v1/users", headers=headers, json={
         "email": "faculty@users.edu", "full_name": "Faculty",
-        "password": "a-strong-test-password", "roles": ["Faculty"],
+        "password": "A-strong-test-password1!", "roles": ["Faculty"],
     }).json()
     response = client.post("/v1/staff-assignments", headers=headers, json={
         "user_id": faculty["id"], "scope_type": "course",
@@ -97,7 +97,7 @@ def test_admin_can_create_and_verify_parent_student_link(admin_client) -> None:
     client, headers, ids = admin_client
     parent = client.post("/v1/users", headers=headers, json={
         "email": "parent@users.edu", "full_name": "Parent",
-        "password": "a-strong-test-password", "roles": ["Parent"],
+        "password": "A-strong-test-password1!", "roles": ["Parent"],
     }).json()
     link = client.post("/v1/parent-links", headers=headers, json={
         "parent_user_id": parent["id"], "student_profile_id": ids["profile"],
@@ -123,7 +123,7 @@ def test_staff_scope_assignment_is_idempotent(admin_client) -> None:
     client, headers, ids = admin_client
     faculty = client.post("/v1/users", headers=headers, json={
         "email": "faculty-scope@users.edu", "full_name": "Scoped Faculty",
-        "password": "a-strong-test-password", "roles": ["Faculty"],
+        "password": "A-strong-test-password1!", "roles": ["Faculty"],
     }).json()
     payload = {
         "user_id": faculty["id"], "scope_type": "course",
@@ -141,7 +141,7 @@ def test_class_advisor_assignment_sets_class_owner_and_prevents_reassignment(adm
     client, headers, ids = admin_client
     advisor = client.post("/v1/users", headers=headers, json={
         "email": "advisor@users.edu", "full_name": "Class Advisor",
-        "password": "a-strong-test-password", "roles": ["Class Advisor"],
+        "password": "A-strong-test-password1!", "roles": ["Class Advisor"],
     }).json()
     payload = {
         "user_id": advisor["id"], "scope_type": "class",
@@ -152,7 +152,7 @@ def test_class_advisor_assignment_sets_class_owner_and_prevents_reassignment(adm
     assert first.json()["scope_id"] == ids["class"]
     other = client.post("/v1/users", headers=headers, json={
         "email": "other-advisor@users.edu", "full_name": "Other Advisor",
-        "password": "a-strong-test-password", "roles": ["Class Advisor"],
+        "password": "A-strong-test-password1!", "roles": ["Class Advisor"],
     }).json()
     conflict = client.post("/v1/staff-assignments", headers=headers, json={
         **payload, "user_id": other["id"],
