@@ -20,7 +20,7 @@ from typing import Annotated
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -233,7 +233,13 @@ class VerifyInvitationPayload(BaseModel):
 
 class AcceptInvitationPayload(BaseModel):
     token: str = Field(min_length=30, max_length=200)
-    password: str = Field(min_length=12, max_length=1024)
+    password: str = Field(min_length=8, max_length=1024)
+
+    @field_validator("password")
+    @classmethod
+    def enforce_password_policy(cls, value: str) -> str:
+        from security import validate_password
+        return validate_password(value)
 
 
 @router.post("/auth/login")
