@@ -25,6 +25,7 @@ from security import (
     hash_password,
     hash_refresh_token,
     verify_password,
+    validate_password,
 )
 
 router = APIRouter(prefix="/v1/auth", tags=["institutional-auth"])
@@ -352,7 +353,6 @@ class RegistrationPayload(BaseModel):
     @field_validator("password")
     @classmethod
     def enforce_password_policy(cls, value: str) -> str:
-        from security import validate_password
         return validate_password(value)
 
     requested_role: str = Field(min_length=2, max_length=60)
