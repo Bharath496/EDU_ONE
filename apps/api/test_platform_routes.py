@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from database import get_db
 from main import app
-from models import Base, CollegeAdminInvitation, Institution, PlatformOwner, User, UserRole
+from models import AcademicClass, AcademicProgramme, Base, CollegeAdminInvitation, Department, Institution, PlatformOwner, User, UserRole
 from security import hash_password, verify_password
 
 
@@ -206,6 +206,36 @@ def test_first_admin_invitation_falls_back_to_manual_gmail_link_when_smtp_fails(
         invitation = db.scalar(select(CollegeAdminInvitation).where(CollegeAdminInvitation.email == "draken.bharath@gmail.com"))
         assert invitation is not None
         assert invitation.accepted_at is None
+
+
+
+
+def test_preview_abc_seed_is_tenant_scoped_and_idempotent(monkeypatch: pytest.MonkeyPatch) -> None:
+    import main
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(main, "get_engine", lambda: engine)
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    monkeypatch.setenv("EDUONE_SEED_PREVIEW_ABC", "true")
+
+    main._seed_preview_abc_structure()
+    main._seed_preview_abc_structure()
+
+    with Session(engine) as db:
+        institution = db.scalar(select(Institution).where(Institution.code == "ABC"))
+        assert institution is not None
+        assert institution.name == "ABC College"
+        assert db.scalar(select(func.count()).select_from(Department).where(Department.institution_id == institution.id)) == 4
+        assert db.scalar(select(func.count()).select_from(AcademicProgramme).where(AcademicProgramme.institution_id == institution.id)) == 6
+        assert db.scalar(select(func.count()).select_from(AcademicClass).where(AcademicClass.institution_id == institution.id)) == 36
+        assert db.scalar(select(func.count()).select_from(User).where(User.institution_id == institution.id)) == 0
+
+    engine.dispose()
 
 
 
