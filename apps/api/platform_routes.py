@@ -566,6 +566,11 @@ def list_platform_institutions(
     query = select(Institution)
     total = db.scalar(select(func.count()).select_from(Institution)) or 0
     rows = db.scalars(query.order_by(Institution.created_at.desc()).offset((page - 1) * limit).limit(limit)).all()
+    admin_institution_ids = set(db.scalars(
+        select(User.institution_id)
+        .join(UserRole, UserRole.user_id == User.id)
+        .where(UserRole.role == "College Admin", User.institution_id.in_([row.id for row in rows]))
+    ).all()) if rows else set()
     return {
         "items": [{
             "id": row.id,
@@ -573,6 +578,7 @@ def list_platform_institutions(
             "code": row.code,
             "is_active": row.is_active,
             "onboarding_status": row.onboarding_status,
+            "has_college_admin": row.id in admin_institution_ids,
             "created_at": row.created_at.isoformat(),
         } for row in rows],
         "total": total,
@@ -653,8 +659,15 @@ def invite_first_college_admin(
     institution = db.get(Institution, institution_id)
     if institution is None:
         raise HTTPException(status_code=404, detail="Institution not found")
-    if institution.onboarding_status != "awaiting_admin" or institution.is_active:
-        raise HTTPException(status_code=409, detail="This institution is not waiting for its first administrator")
+    # First-admin invitations are valid both for newly approved tenants and
+    # for an already-active tenant that has not yet been assigned an admin.
+    # Do not silently suspend an active institution during this setup.
+    onboarding_state_valid = (
+        (institution.onboarding_status == "awaiting_admin" and not institution.is_active)
+        or (institution.onboarding_status == "active" and institution.is_active)
+    )
+    if not onboarding_state_valid:
+        raise HTTPException(status_code=409, detail="This institution is not eligible for a first administrator invitation")
     email = payload.email.strip().lower()
     if db.scalar(select(User.id).where(User.institution_id == institution.id, User.email == email)):
         raise HTTPException(status_code=409, detail="This email already has an account in the institution")
@@ -696,8 +709,16 @@ def verify_admin_invitation(payload: VerifyInvitationPayload, db: Session = Depe
     if expiry <= _now():
         raise HTTPException(status_code=410, detail="Invitation has expired")
     institution = db.get(Institution, invitation.institution_id)
-    if institution is None or institution.onboarding_status != "awaiting_admin":
+    if institution is None or not (
+        (institution.onboarding_status == "awaiting_admin" and not institution.is_active)
+        or (institution.onboarding_status == "active" and institution.is_active)
+    ):
         raise HTTPException(status_code=410, detail="This invitation is no longer valid")
+    if db.scalar(select(UserRole.id).join(User, User.id == UserRole.user_id).where(
+        User.institution_id == institution.id,
+        UserRole.role == "College Admin",
+    )):
+        raise HTTPException(status_code=410, detail="A College Administrator has already been assigned")
     return {"email": invitation.email, "name": invitation.full_name, "institution_name": institution.name, "institution_code": institution.code, "expires_at": expiry.isoformat()}
 
 
@@ -710,9 +731,19 @@ def accept_admin_invitation(payload: AcceptInvitationPayload, db: Annotated[Sess
     expiry = invitation.expires_at.replace(tzinfo=timezone.utc) if invitation.expires_at.tzinfo is None else invitation.expires_at
     if expiry <= _now():
         raise HTTPException(status_code=410, detail="Invitation has expired")
-    institution = db.get(Institution, invitation.institution_id)
-    if institution is None or institution.onboarding_status != "awaiting_admin":
+    institution = db.scalar(
+        select(Institution).where(Institution.id == invitation.institution_id).with_for_update()
+    )
+    if institution is None or not (
+        (institution.onboarding_status == "awaiting_admin" and not institution.is_active)
+        or (institution.onboarding_status == "active" and institution.is_active)
+    ):
         raise HTTPException(status_code=410, detail="This invitation is no longer valid")
+    if db.scalar(select(UserRole.id).join(User, User.id == UserRole.user_id).where(
+        User.institution_id == institution.id,
+        UserRole.role == "College Admin",
+    )):
+        raise HTTPException(status_code=409, detail="A College Administrator has already been assigned")
     if db.scalar(select(User.id).where(User.institution_id == institution.id, User.email == invitation.email)):
         raise HTTPException(status_code=409, detail="An account already exists for this invitation")
     user = User(
@@ -726,8 +757,11 @@ def accept_admin_invitation(payload: AcceptInvitationPayload, db: Annotated[Sess
     db.flush()
     db.add(UserRole(user_id=user.id, role="College Admin"))
     invitation.accepted_at = _now()
-    institution.is_active = True
-    institution.onboarding_status = "active"
+    # New tenants become active after their first admin accepts. Existing
+    # active tenants stay active; their onboarding state is not reset.
+    if institution.onboarding_status == "awaiting_admin":
+        institution.is_active = True
+        institution.onboarding_status = "active"
     _audit(db, None, "platform.college_admin.invitation_accepted", "institution", institution.id, {"email": invitation.email, "user_id": user.id})
     try:
         db.commit()
