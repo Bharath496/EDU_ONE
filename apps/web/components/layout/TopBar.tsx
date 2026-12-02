@@ -40,13 +40,10 @@ export function TopBar({ onMenuClick }: TopBarProps) {
 
   if (!isAuthenticated || !user) return null
 
-  const allowedHrefs = undefined
   const navigation = isLiveInstitutional
     ? getInstitutionalNavigation(user.role)
     : getWorkspaceNavigation(user.role, allowedHrefs)
-  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role).filter(
-    (action) => user.role === 'Super Admin' || !allowedHrefs || allowedHrefs.includes(action.href)
-  )
+  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role)
   const canViewAllAlerts =
     user.role === 'College Admin' || user.role === 'Faculty' || user.role === 'Super Admin'
   // Browser-local fixture data is used only in the portfolio demo. Live
