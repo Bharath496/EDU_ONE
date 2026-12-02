@@ -23,7 +23,7 @@ export function MobileBottomNav() {
       <div className="grid grid-cols-5">
         {navItems.map((item) => {
           const Icon = item.icon || LayoutDashboard
-          const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
+          const isActive = item.href === '/institutional' ? pathname === '/institutional' : pathname === item.href || pathname.startsWith(item.href + '/')
           return (
             <Link
               key={item.href}
