@@ -166,6 +166,12 @@ The architecture review uses the following external design references as checks,
 
 
 
+## 8.1. Preview database and invitation delivery repairs
+
+- Vercel preview deployments now run Alembic migrations during FastAPI lifespan only when `VERCEL_ENV=preview` and the preview-only `EDUONE_AUTO_MIGRATE_PREVIEW_DB=true` flag is present. A PostgreSQL advisory lock prevents concurrent cold starts from running the same migration chain simultaneously. Production does not run this automatic migration path.
+- First College Administrator invitations no longer fail when SMTP is unavailable. The API keeps the hashed, single-use 48-hour invitation and returns the raw setup URL once to the authenticated Platform Owner. The Platform Office provides a copy action and a prefilled Gmail compose link. SMTP delivery remains preferred when configured.
+- The manual Gmail link is a bearer credential: send it only to the intended administrator. It is not persisted in plaintext and cannot be retrieved after leaving the dashboard.
+
 ## 9. Remaining roadmap
 
 ### P0 — Finish the onboarding path
