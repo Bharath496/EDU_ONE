@@ -42,7 +42,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
 
   const navigation = isLiveInstitutional
     ? getInstitutionalNavigation(user.role)
-    : getWorkspaceNavigation(user.role, allowedHrefs)
+    : getWorkspaceNavigation(user.role)
   const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role)
   const canViewAllAlerts =
     user.role === 'College Admin' || user.role === 'Faculty' || user.role === 'Super Admin'
