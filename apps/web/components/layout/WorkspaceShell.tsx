@@ -33,7 +33,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       (
         isLiveInstitutional
           ? (pathname === '/institutional' || navigation.some(
-              (item) => pathname === item.href || pathname.startsWith(item.href + '/')
+              (item) => item.href !== '/institutional' && (pathname === item.href || pathname.startsWith(item.href + '/'))
             ))
           : (pathname === '/dashboard' || navigation.some(
               (item) => pathname === item.href || pathname.startsWith(item.href + '/')
