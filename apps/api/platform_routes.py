@@ -689,14 +689,41 @@ def invite_first_college_admin(
     )
     db.add(invitation)
     db.flush()
+    base_url = os.getenv("EDUONE_PUBLIC_URL", "").strip().rstrip("/")
+    if not base_url:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="EDUONE_PUBLIC_URL is not configured")
+    invitation_url = base_url + "/platform/accept-invitation#token=" + raw_token
+
+    delivery = "smtp"
     try:
         _send_admin_invitation(email, invitation.full_name, institution.name, institution.code, raw_token)
-    except (OSError, RuntimeError, smtplib.SMTPException, ValueError) as exc:
-        db.rollback()
-        raise HTTPException(status_code=503, detail="Invitation email could not be delivered. Configure and verify EDU_ONE email settings before inviting administrators.") from exc
-    _audit(db, principal.owner.id, "platform.college_admin.invited", "institution", institution.id, {"email": email, "invitation_id": invitation.id})
+    except (OSError, RuntimeError, smtplib.SMTPException, ValueError):
+        # Keep the single-use invitation valid and let the authenticated owner
+        # send the link through Gmail or another trusted channel.
+        delivery = "manual"
+    _audit(db, principal.owner.id, "platform.college_admin.invited", "institution", institution.id, {
+        "email": email,
+        "invitation_id": invitation.id,
+        "delivery": delivery,
+    })
     db.commit()
-    return {"status": "sent", "email": email, "expires_at": invitation.expires_at.isoformat(), "message": "A single-use administrator setup link has been emailed."}
+    if delivery == "manual":
+        return {
+            "status": "created",
+            "delivery": "manual",
+            "email": email,
+            "expires_at": invitation.expires_at.isoformat(),
+            "invitation_url": invitation_url,
+            "message": "Invitation created. Send this single-use setup link to the administrator using Gmail within 48 hours.",
+        }
+    return {
+        "status": "sent",
+        "delivery": "smtp",
+        "email": email,
+        "expires_at": invitation.expires_at.isoformat(),
+        "message": "A single-use administrator setup link has been emailed.",
+    }
 
 
 @router.post("/invitations/verify")
