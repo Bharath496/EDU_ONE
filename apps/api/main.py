@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import asynccontextmanager
 from pathlib import Path
 import os
 from datetime import date, datetime
@@ -62,8 +63,15 @@ def _auto_migrate_preview_database() -> None:
             connection.commit()
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    _auto_migrate_preview_database()
+    yield
+
+
 app = FastAPI(
     title="EDU_ONE API",
+    lifespan=lifespan,
     version="0.6.0",
     description=(
         "EDU_ONE API. Versioned institutional routes use PostgreSQL-backed identity, "
@@ -71,10 +79,6 @@ app = FastAPI(
         "routes are disabled unless explicitly enabled for isolated local demonstrations."
     ),
 )
-
-@app.on_event("startup")
-def migrate_preview_database_before_serving() -> None:
-    _auto_migrate_preview_database()
 
 
 # Legacy unversioned endpoints are fictional, in-memory demo routes. Keep them
