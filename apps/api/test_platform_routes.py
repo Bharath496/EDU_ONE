@@ -19,6 +19,7 @@ def platform_client(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("COOKIE_SECURE", "true")
     monkeypatch.setenv("COOKIE_SAMESITE", "none")
     monkeypatch.setenv("AUTH_ALLOWED_ORIGINS", "https://testserver")
+    monkeypatch.setenv("EDUONE_PUBLIC_URL", "https://edu-one.example")
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -165,6 +166,47 @@ def test_college_application_requires_owner_approval_and_admin_invitation(platfo
     })
     assert login.status_code == 200, login.text
     assert login.json()["user"]["role"] == "College Admin"
+
+
+
+def test_first_admin_invitation_falls_back_to_manual_gmail_link_when_smtp_fails(platform_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    import platform_routes
+
+    client, engine, _ = platform_client
+    token = _owner_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    with Session(engine) as db:
+        institution = Institution(name="ABC College", code="ABC")
+        db.add(institution)
+        db.commit()
+        institution_id = institution.id
+
+    def smtp_unavailable(*args, **kwargs) -> None:
+        raise RuntimeError("SMTP is not configured")
+
+    monkeypatch.setattr(platform_routes, "_send_admin_invitation", smtp_unavailable)
+    response = client.post(
+        f"/v1/platform/institutions/{institution_id}/admin-invitations",
+        headers=headers,
+        json={"full_name": "Draken Bharath", "email": "draken.bharath@gmail.com"},
+    )
+    assert response.status_code == 202, response.text
+    payload = response.json()
+    assert payload["status"] == "created"
+    assert payload["delivery"] == "manual"
+    assert payload["email"] == "draken.bharath@gmail.com"
+    assert payload["invitation_url"].startswith("https://edu-one.example/platform/accept-invitation#token=")
+    raw_token = payload["invitation_url"].split("#token=", 1)[1]
+
+    verified = client.post("/v1/platform/invitations/verify", json={"token": raw_token})
+    assert verified.status_code == 200, verified.text
+    assert verified.json()["institution_code"] == "ABC"
+
+    with Session(engine) as db:
+        invitation = db.scalar(select(CollegeAdminInvitation).where(CollegeAdminInvitation.email == "draken.bharath@gmail.com"))
+        assert invitation is not None
+        assert invitation.accepted_at is None
+
 
 
 def test_institutional_token_cannot_access_platform_owner_routes(platform_client) -> None:
