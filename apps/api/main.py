@@ -12,12 +12,14 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import get_engine
+from models import AcademicClass, AcademicProgramme, Department, Institution
 
 from auth_routes import router as institutional_auth_router
 from platform_routes import router as platform_router
@@ -63,9 +65,92 @@ def _auto_migrate_preview_database() -> None:
             connection.commit()
 
 
+def _seed_preview_abc_structure() -> None:
+    """Seed only non-personal ABC academic structure into isolated preview branches."""
+    if os.getenv("VERCEL_ENV", "").strip().lower() != "preview":
+        return
+    if os.getenv("EDUONE_SEED_PREVIEW_ABC", "").strip().lower() not in {"1", "true", "yes"}:
+        return
+
+    department_specs = [
+        ("AIDS", "Artificial Intelligence & Data Science"),
+        ("COM", "Commerce"),
+        ("CSIT", "Computer Science & Information Technology"),
+        ("MGT", "Management Studies"),
+    ]
+    programme_specs = [
+        ("BSC-AIML", "AIDS", "B.Sc Artificial Intelligence & Machine Learning", "BSC-AIML"),
+        ("BSC-CS", "CSIT", "B.Sc Computer Science", "BSC-CS"),
+        ("BSC-DS", "AIDS", "B.Sc Data Science", "BSC-DS"),
+        ("BBA", "MGT", "Bachelor of Business Administration", "BBA"),
+        ("BCOM", "COM", "Bachelor of Commerce", "BCOM"),
+        ("BCA", "CSIT", "Bachelor of Computer Applications", "BCA"),
+    ]
+
+    with Session(get_engine()) as db:
+        institution = db.scalar(select(Institution).where(Institution.code == "ABC"))
+        if institution is None:
+            institution = Institution(name="ABC College", code="ABC", is_active=True, onboarding_status="active")
+            db.add(institution)
+            db.flush()
+
+        departments: dict[str, Department] = {}
+        for code, name in department_specs:
+            department = db.scalar(select(Department).where(
+                Department.institution_id == institution.id,
+                Department.code == code,
+            ))
+            if department is None:
+                department = Department(institution_id=institution.id, code=code, name=name)
+                db.add(department)
+                db.flush()
+            departments[code] = department
+
+        programmes: list[tuple[str, str, str, str, AcademicProgramme]] = []
+        for code, department_code, name, class_prefix in programme_specs:
+            programme = db.scalar(select(AcademicProgramme).where(
+                AcademicProgramme.institution_id == institution.id,
+                AcademicProgramme.code == code,
+            ))
+            if programme is None:
+                programme = AcademicProgramme(
+                    institution_id=institution.id,
+                    department_id=departments[department_code].id,
+                    code=code,
+                    name=name,
+                    award_level="UG",
+                    duration_semesters=6,
+                )
+                db.add(programme)
+                db.flush()
+            programmes.append((code, department_code, name, class_prefix, programme))
+
+        for _, department_code, programme_name, class_prefix, programme in programmes:
+            for semester in range(1, 7):
+                class_code = f"{class_prefix}-S{semester:02d}-A"
+                existing = db.scalar(select(AcademicClass.id).where(
+                    AcademicClass.institution_id == institution.id,
+                    AcademicClass.code == class_code,
+                ))
+                if existing:
+                    continue
+                db.add(AcademicClass(
+                    institution_id=institution.id,
+                    department_id=departments[department_code].id,
+                    programme_id=programme.id,
+                    code=class_code,
+                    name=f"{programme_name} - Semester {semester} - Section A",
+                    academic_year="2026-27",
+                    semester=semester,
+                    section="A",
+                ))
+        db.commit()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     _auto_migrate_preview_database()
+    _seed_preview_abc_structure()
     yield
 
 
