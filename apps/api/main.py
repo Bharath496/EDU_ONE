@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 import os
 from datetime import date, datetime
 from typing import Any, Literal
@@ -11,6 +12,8 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import text
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import get_engine
@@ -35,6 +38,30 @@ from hall_ticket_routes import router as hall_ticket_router
 from hr_routes import router as hr_router
 
 
+def _auto_migrate_preview_database() -> None:
+    """Apply schema migrations to preview database branches before serving requests."""
+    if os.getenv("VERCEL_ENV", "").strip().lower() != "preview":
+        return
+    if os.getenv("EDUONE_AUTO_MIGRATE_PREVIEW_DB", "").strip().lower() not in {"1", "true", "yes"}:
+        return
+    if not os.getenv("DATABASE_URL", "").strip():
+        raise RuntimeError("DATABASE_URL is required for preview database migrations")
+
+    migration_lock = 731904220
+    engine = get_engine()
+    with engine.connect() as connection:
+        connection.execute(text("SELECT pg_advisory_lock(:lock_id)"), {"lock_id": migration_lock})
+        connection.commit()
+        try:
+            config = AlembicConfig(str(Path(__file__).resolve().parent / "alembic.ini"))
+            config.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
+            config.attributes["connection"] = connection
+            alembic_command.upgrade(config, "head")
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(:lock_id)"), {"lock_id": migration_lock})
+            connection.commit()
+
+
 app = FastAPI(
     title="EDU_ONE API",
     version="0.6.0",
@@ -44,6 +71,11 @@ app = FastAPI(
         "routes are disabled unless explicitly enabled for isolated local demonstrations."
     ),
 )
+
+@app.on_event("startup")
+def migrate_preview_database_before_serving() -> None:
+    _auto_migrate_preview_database()
+
 
 # Legacy unversioned endpoints are fictional, in-memory demo routes. Keep them
 # disabled unless a developer explicitly opts into local demo mode. Versioned
