@@ -27,7 +27,7 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
 
   const navigation = isLiveInstitutional
     ? getInstitutionalNavigation(user.role)
-    : getWorkspaceNavigation(user.role, allowedHrefs)
+    : getWorkspaceNavigation(user.role)
   const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role)
 
   const signOut = async () => {
