@@ -4,6 +4,7 @@ Run only after applying migrations. No default password is created or printed.
 """
 from __future__ import annotations
 
+import getpass
 import os
 import sys
 
@@ -24,6 +25,16 @@ def main() -> int:
     name = os.getenv("PLATFORM_OWNER_NAME", "Bharath").strip()
     title = os.getenv("PLATFORM_OWNER_TITLE", "Authorizer").strip()
     password = os.getenv("PLATFORM_OWNER_PASSWORD", "")
+    if not password:
+        try:
+            password = getpass.getpass("Set a new Platform Owner password (input hidden): ")
+            confirmation = getpass.getpass("Confirm the Platform Owner password: ")
+        except (EOFError, KeyboardInterrupt):
+            print("Password entry cancelled.", file=sys.stderr)
+            return 2
+        if password != confirmation:
+            print("The passwords do not match.", file=sys.stderr)
+            return 2
 
     if not email or not name or not title:
         print("PLATFORM_OWNER_EMAIL, PLATFORM_OWNER_NAME and PLATFORM_OWNER_TITLE are required.", file=sys.stderr)
