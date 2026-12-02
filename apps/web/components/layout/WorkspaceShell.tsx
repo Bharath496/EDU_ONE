@@ -6,18 +6,16 @@ import { Sidebar } from '@/components/layout/Sidebar'
 import { TopBar } from '@/components/layout/TopBar'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { useAuthStore } from '@/lib/auth-store'
-import { usePlatformStore } from '@/lib/platform-store'
-import { getWorkspaceNavigation } from '@/lib/navigation'
+import { getInstitutionalNavigation, getWorkspaceNavigation } from '@/lib/navigation'
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, isAuthenticated, isLoading } = useAuthStore()
-  const rolePermissions = usePlatformStore((state) => state.rolePermissions)
-  const allowedHrefs =
-    user && user.role !== 'Super Admin'
-      ? rolePermissions[user.role as keyof typeof rolePermissions]
-      : undefined
+  const { user, token, isAuthenticated, isLoading } = useAuthStore()
+  const isLiveInstitutional = Boolean(token && token !== 'demo-session')
+  const navigation = user
+    ? (isLiveInstitutional ? getInstitutionalNavigation(user.role) : getWorkspaceNavigation(user.role))
+    : []
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
@@ -34,7 +32,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     user &&
       (
         pathname === '/dashboard' ||
-        getWorkspaceNavigation(user.role, allowedHrefs).some(
+        navigation.some(
           (item) => pathname === item.href || pathname.startsWith(item.href + '/')
         )
       )
