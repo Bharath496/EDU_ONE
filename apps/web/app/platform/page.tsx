@@ -35,6 +35,10 @@ export default function PlatformOwnerDashboard() {
     ])
     setApplications(apps.items || [])
     setInstitutions(schools.items || [])
+    setInviteEmails(current => {
+      const abc = (schools.items || []).find((item: Institution) => item.code === 'ABC')
+      return abc && !current[abc.id] ? { ...current, [abc.id]: 'draken.bharath@gmail.com' } : current
+    })
     setAudit(events.items || [])
   }, [])
 
