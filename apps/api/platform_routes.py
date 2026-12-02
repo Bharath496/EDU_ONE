@@ -21,7 +21,7 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -198,6 +198,18 @@ class PlatformLoginPayload(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class PlatformOwnerBootstrapPayload(BaseModel):
+    setup_token: str = Field(min_length=32, max_length=256, repr=False)
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    full_name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=8, max_length=1024, repr=False)
+
+    @field_validator("password")
+    @classmethod
+    def enforce_password_policy(cls, value: str) -> str:
+        return validate_password(value)
+
+
 class InstitutionApplicationPayload(BaseModel):
     institution_name: str = Field(min_length=3, max_length=200)
     institution_type: str = Field(min_length=2, max_length=60)
@@ -239,6 +251,72 @@ class AcceptInvitationPayload(BaseModel):
     @classmethod
     def enforce_password_policy(cls, value: str) -> str:
         return validate_password(value)
+
+
+@router.get("/bootstrap/status")
+def platform_bootstrap_status(db: Annotated[Session, Depends(get_db)]) -> dict:
+    """Expose only whether the one-time first-owner setup can still be used."""
+    setup_token = os.getenv("PLATFORM_OWNER_SETUP_TOKEN", "")
+    owner_count = db.scalar(select(func.count()).select_from(PlatformOwner)) or 0
+    return {
+        "available": owner_count == 0 and len(setup_token) >= 32,
+        "owner_exists": owner_count > 0,
+    }
+
+
+@router.post("/bootstrap", status_code=status.HTTP_201_CREATED)
+def bootstrap_first_platform_owner(
+    payload: PlatformOwnerBootstrapPayload,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Create the single initial owner from a one-time, operator-provisioned setup link."""
+    _require_trusted_origin(request)
+    email = payload.email.strip().lower()
+    _consume_login_attempt(request, email, db)
+
+    expected_token = os.getenv("PLATFORM_OWNER_SETUP_TOKEN", "")
+    expected_email = os.getenv("PLATFORM_OWNER_EMAIL", "k.bharath6474@gmail.com").strip().lower()
+    if len(expected_token) < 32:
+        raise HTTPException(status_code=503, detail="First-owner setup is not configured.")
+    if not hmac.compare_digest(payload.setup_token, expected_token):
+        raise HTTPException(status_code=403, detail="The one-time setup link is invalid or expired.")
+    if email != expected_email:
+        raise HTTPException(status_code=403, detail="This setup link is restricted to the configured owner email.")
+
+    # Serialize first-owner creation on PostgreSQL so two concurrent requests cannot
+    # both observe an empty table and race to create separate owner accounts.
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(731902604)"))
+
+    existing_count = db.scalar(select(func.count()).select_from(PlatformOwner)) or 0
+    if existing_count:
+        db.rollback()
+        raise HTTPException(status_code=410, detail="The initial Platform Owner account has already been created.")
+
+    owner = PlatformOwner(
+        email=expected_email,
+        full_name=payload.full_name.strip(),
+        display_title=os.getenv("PLATFORM_OWNER_TITLE", "Authorizer").strip() or "Authorizer",
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        is_locked=False,
+    )
+    db.add(owner)
+    try:
+        db.flush()
+        _audit(db, owner.id, "platform.auth.bootstrap", "platform_owner", owner.id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="The initial Platform Owner account could not be created. Check whether it already exists.")
+
+    return {
+        "created": True,
+        "email": owner.email,
+        "message": "Platform Owner account created. Sign in with the email and password you just set.",
+    }
 
 
 @router.post("/auth/login")

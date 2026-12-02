@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from database import get_db
 from main import app
 from models import Base, CollegeAdminInvitation, Institution, PlatformOwner, User, UserRole
-from security import hash_password
+from security import hash_password, verify_password
 
 
 @pytest.fixture

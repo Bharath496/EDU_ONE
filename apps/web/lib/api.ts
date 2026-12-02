@@ -89,6 +89,19 @@ class ApiClient {
     return this.refreshAccessToken()
   }
 
+  async getPlatformBootstrapStatus() {
+    const response = await axios.get(API_BASE_URL + '/v1/platform/bootstrap/status', { timeout: 10000 })
+    return response.data as { available: boolean; owner_exists: boolean }
+  }
+
+  async bootstrapPlatformOwner(data: { setup_token: string; email: string; full_name: string; password: string }) {
+    const response = await axios.post(API_BASE_URL + '/v1/platform/bootstrap', data, {
+      withCredentials: true,
+      timeout: 15000,
+    })
+    return response.data
+  }
+
   async loginPlatform(email: string, password: string) {
     const response = await axios.post(
       `${API_BASE_URL}/v1/platform/auth/login`,
