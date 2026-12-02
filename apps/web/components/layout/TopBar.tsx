@@ -10,9 +10,8 @@ import { CommandPalette } from '@/components/ui/CommandPalette'
 import { Dropdown, DropdownDivider, DropdownItem, DropdownMenu } from '@/components/ui/Dropdown'
 import { useAuthStore } from '@/lib/auth-store'
 import { api } from '@/lib/api'
-import { usePlatformStore } from '@/lib/platform-store'
 import { useEduStore } from '@/lib/edu-store'
-import { getQuickActions, getWorkspaceNavigation } from '@/lib/navigation'
+import { getInstitutionalNavigation, getQuickActions, getWorkspaceNavigation } from '@/lib/navigation'
 
 interface TopBarProps {
   onMenuClick: () => void
@@ -25,7 +24,7 @@ export function TopBar({ onMenuClick }: TopBarProps) {
   const students = useEduStore((state) => state.students)
   const fees = useEduStore((state) => state.fees)
   const notices = useEduStore((state) => state.notices)
-  const rolePermissions = usePlatformStore((state) => state.rolePermissions)
+  const isLiveInstitutional = Boolean(token && token !== 'demo-session')
   const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
@@ -41,25 +40,27 @@ export function TopBar({ onMenuClick }: TopBarProps) {
 
   if (!isAuthenticated || !user) return null
 
-  const allowedHrefs =
-    user.role === 'Super Admin'
-      ? undefined
-      : rolePermissions[user.role as keyof typeof rolePermissions]
-  const navigation = getWorkspaceNavigation(user.role, allowedHrefs)
-  const quickActions = getQuickActions(user.role).filter(
+  const allowedHrefs = undefined
+  const navigation = isLiveInstitutional
+    ? getInstitutionalNavigation(user.role)
+    : getWorkspaceNavigation(user.role, allowedHrefs)
+  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role).filter(
     (action) => user.role === 'Super Admin' || !allowedHrefs || allowedHrefs.includes(action.href)
   )
   const canViewAllAlerts =
     user.role === 'College Admin' || user.role === 'Faculty' || user.role === 'Super Admin'
-  const matchedStudent =
-    students.find((student) => student.name.toLowerCase() === user.name.toLowerCase()) ??
-    students[0]
-  const scopedStudents = canViewAllAlerts ? students : matchedStudent ? [matchedStudent] : []
-  const scopedFees = canViewAllAlerts ? fees : fees.filter((fee) => fee.studentId === matchedStudent?.id)
-  const scopedNotices =
+  // Browser-local fixture data is used only in the portfolio demo. Live
+  // institutional accounts must never derive alerts from demo student records.
+  const matchedStudent = isLiveInstitutional ? undefined : (
+    students.find((student) => student.name.toLowerCase() === user.name.toLowerCase()) ?? students[0]
+  )
+  const scopedStudents = isLiveInstitutional ? [] : canViewAllAlerts ? students : matchedStudent ? [matchedStudent] : []
+  const scopedFees = isLiveInstitutional ? [] : canViewAllAlerts ? fees : fees.filter((fee) => fee.studentId === matchedStudent?.id)
+  const scopedNotices = isLiveInstitutional ? [] : (
     user.role === 'Student' || user.role === 'Parent'
       ? notices.filter((notice) => notice.target !== 'Faculty')
       : notices
+  )
   const alertCount =
     scopedStudents.filter((item) => item.attendance < 75 || item.cgpa < 6).length +
     scopedFees.filter((item) => item.status === 'overdue').length +
@@ -155,13 +156,15 @@ export function TopBar({ onMenuClick }: TopBarProps) {
             }
             content={
               <DropdownMenu label="Account">
-                <DropdownItem icon={<User className="h-4 w-4" />} onClick={() => router.push('/modules/profile')}>
-                  Profile
-                </DropdownItem>
-                <DropdownItem icon={<Settings className="h-4 w-4" />} onClick={() => router.push('/modules/settings')}>
-                  Settings
-                </DropdownItem>
-                <DropdownDivider />
+                {!isLiveInstitutional && <>
+                  <DropdownItem icon={<User className="h-4 w-4" />} onClick={() => router.push('/modules/profile')}>
+                    Profile
+                  </DropdownItem>
+                  <DropdownItem icon={<Settings className="h-4 w-4" />} onClick={() => router.push('/modules/settings')}>
+                    Settings
+                  </DropdownItem>
+                  <DropdownDivider />
+                </>}
                 <DropdownItem icon={<LogOut className="h-4 w-4" />} danger onClick={signOut}>
                   Sign out
                 </DropdownItem>
