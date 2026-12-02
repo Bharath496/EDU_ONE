@@ -243,3 +243,71 @@ def test_invitation_is_not_accepted_twice(platform_client, monkeypatch: pytest.M
     payload = {"token": captured["token"], "password": "Another-admin-password1!"}
     assert client.post("/v1/platform/invitations/accept", json=payload).status_code == 200
     assert client.post("/v1/platform/invitations/accept", json=payload).status_code == 404
+
+
+
+def test_first_admin_invitation_for_existing_active_institution(platform_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    import platform_routes
+
+    client, engine, _ = platform_client
+    with Session(engine) as db:
+        institution = Institution(
+            name="ABC College",
+            code="ABC",
+            is_active=True,
+            onboarding_status="active",
+        )
+        db.add(institution)
+        db.commit()
+        institution_id = institution.id
+
+    token = _owner_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    captured: dict[str, str] = {}
+
+    def capture_invitation(email: str, full_name: str, institution_name: str, institution_code: str, raw_token: str) -> None:
+        captured.update(token=raw_token, email=email, institution_code=institution_code)
+
+    monkeypatch.setattr(platform_routes, "_send_admin_invitation", capture_invitation)
+
+    directory = client.get("/v1/platform/institutions", headers=headers)
+    assert directory.status_code == 200
+    abc = next(item for item in directory.json()["items"] if item["id"] == institution_id)
+    assert abc["has_college_admin"] is False
+
+    invited = client.post(
+        f"/v1/platform/institutions/{institution_id}/admin-invitations",
+        headers=headers,
+        json={"full_name": "Draken Bharath", "email": "draken.bharath@gmail.com"},
+    )
+    assert invited.status_code == 202, invited.text
+    assert invited.json()["email"] == "draken.bharath@gmail.com"
+
+    verified = client.post("/v1/platform/invitations/verify", json={"token": captured["token"]})
+    assert verified.status_code == 200
+    assert verified.json()["institution_code"] == "ABC"
+
+    accepted = client.post("/v1/platform/invitations/accept", json={
+        "token": captured["token"],
+        "password": "ABC-admin-password-strong1!",
+    })
+    assert accepted.status_code == 200, accepted.text
+
+    with Session(engine) as db:
+        institution = db.get(Institution, institution_id)
+        assert institution is not None
+        assert institution.is_active is True
+        assert institution.onboarding_status == "active"
+        admin = db.scalar(select(User).where(
+            User.institution_id == institution_id,
+            User.email == "draken.bharath@gmail.com",
+        ))
+        assert admin is not None
+        assert db.scalar(select(UserRole).where(
+            UserRole.user_id == admin.id,
+            UserRole.role == "College Admin",
+        )) is not None
+
+    directory_after = client.get("/v1/platform/institutions", headers=headers)
+    abc_after = next(item for item in directory_after.json()["items"] if item["id"] == institution_id)
+    assert abc_after["has_college_admin"] is True
