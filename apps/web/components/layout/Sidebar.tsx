@@ -87,7 +87,7 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
           <nav className="space-y-1">
             {navigation.map((item) => {
               const Icon = item.icon
-              const active = pathname === item.href || pathname.startsWith(item.href + '/')
+              const active = item.href === '/institutional' ? pathname === '/institutional' : pathname === item.href || pathname.startsWith(item.href + '/')
               return (
                 <Link
                   key={item.href}
