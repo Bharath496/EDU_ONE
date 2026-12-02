@@ -31,10 +31,13 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const allowed = Boolean(
     user &&
       (
-        pathname === '/dashboard' ||
-        navigation.some(
-          (item) => pathname === item.href || pathname.startsWith(item.href + '/')
-        )
+        isLiveInstitutional
+          ? (pathname === '/institutional' || navigation.some(
+              (item) => pathname === item.href || pathname.startsWith(item.href + '/')
+            ))
+          : (pathname === '/dashboard' || navigation.some(
+              (item) => pathname === item.href || pathname.startsWith(item.href + '/')
+            ))
       )
   )
 
@@ -44,8 +47,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       router.replace('/')
       return
     }
-    if (!allowed) router.replace('/dashboard')
-  }, [allowed, isAuthenticated, isLoading, router, user])
+    if (!allowed) router.replace(isLiveInstitutional ? '/institutional' : '/dashboard')
+  }, [allowed, isAuthenticated, isLoading, isLiveInstitutional, router, user])
 
   if (isLoading || !isAuthenticated || !user || !allowed) {
     return (
