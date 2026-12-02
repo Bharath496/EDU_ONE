@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/lib/auth-store'
+import { api } from '@/lib/api'
 import { getInstitutionalNavigation, getQuickActions, getWorkspaceNavigation } from '@/lib/navigation'
 
 interface SidebarProps {
@@ -32,7 +33,10 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
     (action) => user.role === 'Super Admin' || !allowedHrefs || allowedHrefs.includes(action.href)
   )
 
-  const signOut = () => {
+  const signOut = async () => {
+    if (token && token !== 'demo-session') {
+      try { await api.logout() } catch { /* Clear local state even if the API is unavailable. */ }
+    }
     clearAuth()
     onClose()
     router.push('/')
