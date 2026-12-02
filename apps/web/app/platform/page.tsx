@@ -20,6 +20,7 @@ export default function PlatformOwnerDashboard() {
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [inviteNames, setInviteNames] = useState<Record<string, string>>({})
   const [inviteEmails, setInviteEmails] = useState<Record<string, string>>({})
+  const [inviteLinks, setInviteLinks] = useState<Record<string, { email: string; url: string; expiresAt: string }>>({})
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -78,11 +79,28 @@ export default function PlatformOwnerDashboard() {
     setError('')
     setMessage('')
     try {
-      await api.inviteFirstCollegeAdmin(institution.id, {
+      const result = await api.inviteFirstCollegeAdmin(institution.id, {
         full_name: inviteNames[institution.id] || '',
         email: inviteEmails[institution.id] || '',
       })
-      setMessage('Administrator invitation email sent.')
+      if (result.delivery === 'manual' && result.invitation_url) {
+        setInviteLinks(old => ({
+          ...old,
+          [institution.id]: {
+            email: result.email,
+            url: result.invitation_url,
+            expiresAt: result.expires_at,
+          },
+        }))
+        setMessage('Invitation created. Send the secure setup link using Gmail; it expires in 48 hours.')
+      } else {
+        setInviteLinks(old => {
+          const next = { ...old }
+          delete next[institution.id]
+          return next
+        })
+        setMessage('Administrator invitation email sent.')
+      }
       await load()
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Could not send the administrator invitation.')
@@ -143,7 +161,7 @@ export default function PlatformOwnerDashboard() {
 
         <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <div className="mb-5"><h2 className="text-lg font-semibold">Institution directory</h2><p className="mt-1 text-sm text-slate-500">Activate or suspend institutions. Invite the first administrator for newly approved or already-active institutions that do not yet have one.</p></div>
-          {institutions.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">No institution tenants yet.</p> : <div className="space-y-3">{institutions.map(item => <div key={item.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Building2 className="mt-1 h-5 w-5 text-slate-400" /><div><p className="font-semibold">{item.name}</p><p className="text-sm text-slate-500">Code {item.code} · {item.onboarding_status.replace('_', ' ')} · {item.is_active ? 'Active' : 'Inactive'}</p></div></div>{!item.has_college_admin && (item.onboarding_status === 'awaiting_admin' || (item.onboarding_status === 'active' && item.is_active)) ? <div className="grid gap-2 sm:min-w-[420px] sm:grid-cols-2"><input value={inviteNames[item.id] || ''} onChange={event => setInviteNames(old => ({ ...old, [item.id]: event.target.value }))} placeholder="First admin full name" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" /><input value={inviteEmails[item.id] || ''} onChange={event => setInviteEmails(old => ({ ...old, [item.id]: event.target.value }))} type="email" placeholder="Admin email" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" /><button disabled={busy === item.id || !(inviteNames[item.id] || '').trim() || !(inviteEmails[item.id] || '').trim()} onClick={() => void invite(item)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">Send first admin invitation</button></div> : <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{item.has_college_admin ? 'College Admin assigned' : 'No admin invitation available while institution is suspended'}</span><button disabled={busy === item.id || item.onboarding_status !== 'active'} onClick={() => void toggleInstitution(item)} className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50">{item.is_active ? 'Suspend institution' : 'Reactivate institution'}</button></div>}</div>)}</div>}
+          {institutions.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">No institution tenants yet.</p> : <div className="space-y-3">{institutions.map(item => <div key={item.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><Building2 className="mt-1 h-5 w-5 text-slate-400" /><div><p className="font-semibold">{item.name}</p><p className="text-sm text-slate-500">Code {item.code} · {item.onboarding_status.replace('_', ' ')} · {item.is_active ? 'Active' : 'Inactive'}</p></div></div>{!item.has_college_admin && (item.onboarding_status === 'awaiting_admin' || (item.onboarding_status === 'active' && item.is_active)) ? <div className="grid gap-2 sm:min-w-[420px] sm:grid-cols-2"><input value={inviteNames[item.id] || ''} onChange={event => setInviteNames(old => ({ ...old, [item.id]: event.target.value }))} placeholder="First admin full name" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" /><input value={inviteEmails[item.id] || ''} onChange={event => setInviteEmails(old => ({ ...old, [item.id]: event.target.value }))} type="email" placeholder="Admin email" className="h-10 rounded-lg border border-slate-200 px-3 text-sm" /><button disabled={busy === item.id || !(inviteNames[item.id] || '').trim() || !(inviteEmails[item.id] || '').trim()} onClick={() => void invite(item)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:col-span-2">Send first admin invitation</button>{inviteLinks[item.id] && <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Manual delivery · single-use link</p><p className="mt-1 break-all text-xs text-amber-800">{inviteLinks[item.id].url}</p><p className="mt-1 text-xs text-amber-700">Expires {new Date(inviteLinks[item.id].expiresAt).toLocaleString()}. Anyone with this link can claim the first administrator account, so send it only to the intended recipient.</p><div className="mt-3 flex flex-wrap gap-2"><button onClick={() => void navigator.clipboard.writeText(inviteLinks[item.id].url).then(() => setMessage('Invitation link copied.')).catch(() => setError('Could not copy the invitation link; select and copy it manually.'))} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900">Copy secure link</button><a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(inviteLinks[item.id].email)}&su=${encodeURIComponent('Your EDU_ONE College Administrator invitation')}&body=${encodeURIComponent(`You have been invited to become the first College Administrator for ${item.name} (${item.code}) on EDU_ONE.\n\nUse this single-use link within 48 hours to create your account:\n${inviteLinks[item.id].url}\n\nIf you did not expect this invitation, ignore this email.`)}`} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white">Open Gmail draft</a></div></div>}</div> : <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{item.has_college_admin ? 'College Admin assigned' : 'No admin invitation available while institution is suspended'}</span><button disabled={busy === item.id || item.onboarding_status !== 'active'} onClick={() => void toggleInstitution(item)} className="self-start rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50">{item.is_active ? 'Suspend institution' : 'Reactivate institution'}</button></div>}</div>)}</div>}
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
