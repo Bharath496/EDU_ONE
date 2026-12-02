@@ -47,6 +47,7 @@ export default function PlatformSignInPage() {
           {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <button type="submit" disabled={submitting} className="h-11 w-full rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60">{submitting ? 'Signing in...' : 'Sign in to platform'}</button>
         </form>
+        <p className="mt-5 text-center text-sm text-slate-500">Setting up EDU_ONE for the first time? <Link href="/platform/setup" className="font-semibold text-indigo-700 hover:text-indigo-900">Create the initial Owner account</Link></p>
         <p className="mt-5 text-center text-xs leading-5 text-slate-400">Privileged access. All platform authorization actions are audited.</p>
       </section>
     </main>
