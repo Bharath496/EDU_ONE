@@ -56,7 +56,7 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
         )}
       >
         <div className={cn('flex h-16 items-center border-b border-slate-100', collapsed ? 'justify-center px-2' : 'justify-between px-4')}>
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-3" onClick={onClose}>
+          <Link href={isLiveInstitutional ? "/institutional" : "/dashboard"} className="flex min-w-0 items-center gap-3" onClick={onClose}>
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#172554] text-lg font-bold text-white">
               E
             </div>
