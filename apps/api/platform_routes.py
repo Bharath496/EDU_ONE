@@ -200,7 +200,7 @@ class PlatformLoginPayload(BaseModel):
 
 class PlatformOwnerBootstrapPayload(BaseModel):
     setup_token: str = Field(min_length=32, max_length=256, repr=False)
-    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     full_name: str = Field(min_length=2, max_length=160)
     password: str = Field(min_length=8, max_length=1024, repr=False)
 
