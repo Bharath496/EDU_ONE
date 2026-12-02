@@ -55,7 +55,7 @@ The live workspace uses `/institutional/*` pages and the `/v1/*` API. The old `/
 | `/institutional/audit` | Institution-scoped audit history |
 | `/institutional/analytics` | Explainable student-support signals with human review |
 
-A shared authenticated navigation shell is now attached to `/institutional/*`. Its role map links to the live institutional routes. The sidebar, mobile navigation and command palette must not send a live user to local demo modules.
+A shared authenticated navigation shell is now attached to `/institutional/*`. Its role map links to the live institutional routes. The sidebar, mobile navigation and command palette must not send a live user to local demo modules. The public homepage now links to the Platform Office sign-in. The shared shell routes its logo to the correct workspace and revokes the server session when the user signs out.
 
 ## 4. Core account and data workflows
 
@@ -140,8 +140,9 @@ Platform Owner tokens use a separate principal type and platform session. An ins
 2. **Platform directory did not tell the owner whether a College Admin existed.** The institution response now includes `has_college_admin`, derived from actual role grants. The owner console shows the first-admin form for active, unadministered institutions and for new tenants awaiting their first administrator.
 3. **Live workspace navigation pointed at demo modules.** The old `/modules/*` pages read browser-local `useEduStore` data. A live role-based navigation map and shared `/institutional` layout now connect the institutional routes instead. Mobile navigation follows the same map.
 4. **Live TopBar alerts were derived from local demo student/fee/notice fixtures.** Demo-derived alert counts are now disabled for live institutional sessions; they must later be replaced by an authenticated alert API.
-5. **Admin invitation delivery depends on SMTP configuration.** The backend reads `EDUONE_SMTP_HOST`, `EDUONE_SMTP_FROM`, optional SMTP credentials/port/TLS settings, and `EDUONE_PUBLIC_URL`. The production API environment was inspected by variable name only: the required `EDUONE_SMTP_*` settings are not currently configured. The invitation endpoint will return a delivery error until an outbound email provider is configured. No invitation has been sent by this source change.
-6. **The demo platform admin store remains separate.** `/admin/*` and `platform-store.ts` contain fictional/local demo tenants and users. They are not the source of truth for the live Platform Owner console.
+5. **Live institutional users had no shared navigation shell.** A layout is now attached to `/institutional/*`; role-specific route visibility is mapped separately from the demo workspace. The shell redirects users away from unauthorized institutional destinations, while each page and API still enforce authorization independently.
+6. **Admin invitation delivery depends on SMTP configuration.** The backend reads `EDUONE_SMTP_HOST`, `EDUONE_SMTP_FROM`, optional SMTP credentials/port/TLS settings, and `EDUONE_PUBLIC_URL`. The production API environment was inspected by variable name only: the required `EDUONE_SMTP_*` settings are not currently configured. The invitation endpoint will return a delivery error until an outbound email provider is configured. No invitation has been sent by this source change.
+7. **The demo platform admin store remains separate.** `/admin/*` and `platform-store.ts` contain fictional/local demo tenants and users. They are not the source of truth for the live Platform Owner console.
 
 ## 7. Release and verification gates
 
@@ -163,3 +164,38 @@ The architecture review uses the following external design references as checks,
 - OWASP Multi-Tenant Security Cheat Sheet: derive tenant context from verified identity, scope queries and audit events, and test cross-tenant denial paths.
 - AWS SaaS authorization guidance: standardize tenant onboarding and apply authorization enforcement at every protected API.
 
+
+
+## 9. Remaining roadmap
+
+### P0 — Finish the onboarding path
+- Configure and verify an outbound email provider for the API. Production currently has no `EDUONE_SMTP_*` variables; do not treat an invitation as sent until the provider confirms delivery.
+- Add invitation status visibility (pending, accepted, expired), revoke/resend controls and delivery-failure audit events.
+- Run CI to completion for the current branch head and verify both preview deployments.
+- Exercise the ABC first-admin flow end-to-end without changing or reseeding the institution.
+- Exercise the existing pending student request in the institution admin queue; preserve its current status and applicant details.
+
+### P1 — Identity lifecycle and navigation
+- Add email verification, password reset, recovery and MFA for Platform Owner and institutional users.
+- Replace live TopBar's empty demo-alert fallback with a tenant-scoped alerts/notifications API.
+- Complete route-level E2E tests for each role and every sidebar/mobile navigation destination.
+- Review all institutional page role guards against the server permission matrix; UI visibility must remain convenience only.
+- Add transactional account provisioning so a user and dependent StudentProfile/parent/staff records cannot be left partially created.
+
+### P2 — Operational reliability
+- Add a transactional notification outbox with retries and delivery receipts for invitations, registration decisions, notices, leave decisions and support updates.
+- Add backup/restore drills, private file-storage recovery, data export and retention workflows.
+- Improve audit coverage for sensitive reads, role/scope changes, payment verification, result publication and file downloads.
+- Add institution lifecycle notifications and a safe offboarding/export process.
+
+### P3 — Complete institutional operations
+- Finish the remaining admissions, HR, finance reconciliation, exam revaluation, hostel and transport workflows.
+- Add multi-role account handling, explicit designation versus permission role, delegated approvals and approval-chain configuration.
+- Replace remaining demo-only module pages with database-backed institutional pages before exposing those capabilities in live navigation.
+- Add accessibility, responsive QA, load tests and cross-tenant denial tests.
+
+### P4 — Launch readiness
+- Add production monitoring, error alerts, support runbooks and tested recovery objectives.
+- Verify all institution data relationships and tenant ownership constraints.
+- Pilot with ABC only after invitation, admin sign-in, student approval, role-specific workflows and backups are independently verified.
+- Keep platform-owner access separate from institutional student, staff, academic and financial data.
