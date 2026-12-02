@@ -25,13 +25,10 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
 
   if (!user) return null
 
-  const allowedHrefs = undefined
   const navigation = isLiveInstitutional
     ? getInstitutionalNavigation(user.role)
     : getWorkspaceNavigation(user.role, allowedHrefs)
-  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role).filter(
-    (action) => user.role === 'Super Admin' || !allowedHrefs || allowedHrefs.includes(action.href)
-  )
+  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role)
 
   const signOut = async () => {
     if (token && token !== 'demo-session') {
