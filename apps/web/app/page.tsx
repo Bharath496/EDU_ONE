@@ -117,7 +117,7 @@ export default function HomePage() {
       </section>
 
       <section className="px-5 py-16 lg:px-8"><div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-7 rounded-[1.75rem] bg-[#172554] px-7 py-10 text-white sm:px-10 lg:flex-row lg:items-center"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-indigo-200">EDU_ONE</p><h2 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Bring your institution into one workspace.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-indigo-100/75">Start by requesting access to your institution.</p></div><Button onClick={()=>router.push('/auth/sign-up')} className="h-12 shrink-0 gap-2 rounded-xl bg-white px-6 text-[#172554] hover:bg-indigo-50">Request access <ArrowRight className="h-4 w-4"/></Button></div></section>
-      <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between lg:px-8"><span className="font-semibold tracking-wide text-slate-800">EDU_ONE</span><span>Institution management workspace</span><span>© {new Date().getFullYear()} EDU_ONE</span></div></footer>
+      <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-7 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between lg:px-8"><span className="font-semibold tracking-wide text-slate-800">EDU_ONE</span><span>Institution management workspace</span><Link href="/platform/sign-in" className="font-medium text-indigo-700 hover:text-indigo-900">Platform Office</Link><span>© {new Date().getFullYear()} EDU_ONE</span></div></footer>
     </main>
   )
 }
