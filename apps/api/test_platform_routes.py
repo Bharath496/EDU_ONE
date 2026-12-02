@@ -278,7 +278,7 @@ def test_first_admin_invitation_for_existing_active_institution(platform_client,
     invited = client.post(
         f"/v1/platform/institutions/{institution_id}/admin-invitations",
         headers=headers,
-        json={"full_name": "Draken Bharath", "email": "draken.bharath@gmail.com"},
+        json={"full_name": "First Administrator", "email": "draken.bharath@gmail.com"},
     )
     assert invited.status_code == 202, invited.text
     assert invited.json()["email"] == "draken.bharath@gmail.com"
