@@ -148,9 +148,9 @@ Do not load real student, parent, staff, attendance, examination or financial re
 
 ## Current branch verification and release gates — 3 December 2026
 
-- Frontend dependency manifests now have independent, generated npm lockfiles: the root lockfile matches the root manifest, and `apps/web/package-lock.json` resolves the declared Next.js 15.5.29 frontend. The lockfiles were generated with Node.js 24 and verified using clean `npm ci` installs.
+- The frontend has a generated `apps/web/package-lock.json` resolving the declared Next.js 15.5.29 dependency set. The root `package.json` contains scripts only and deliberately has no root lockfile; this avoids Next.js treating the app as a multi-lockfile workspace. The frontend lockfile was generated with Node.js 24 and verified using a clean `npm ci` install.
 - Project CI, dependency audit and GitHub Pages build workflows now use Node.js 24 (matching the Vercel frontend project's configured Node major) and deterministic npm installs. GitHub Actions were upgraded to current Node 24-compatible major versions.
-- A lockfile refresh workflow runs when either npm manifest changes, regenerates both lockfiles, validates clean installs and frontend checks, and commits the lockfile update to the working branch.
+- A lockfile refresh workflow runs when `apps/web/package.json` changes, regenerates the frontend lockfile, validates a clean `npm ci` install and frontend checks, and commits the lockfile update to the working branch.
 - Preview database isolation remains database-level: `edu_one_preview` is separate from Production's `neondb`, but both reside on the same Neon endpoint/cluster. Preview readiness and ABC academic registration options were previously verified with HTTP 200; the Preview database has no Platform Owner bootstrap account.
 - The first College Admin invitation and pending student approval require authenticated, browser-level testing with the intended accounts. No administrator invitation has been sent, and no student request has been approved or rejected by this work.
 - Production SMTP is not configured. Do not treat the manual Gmail handoff as proof of delivery; verify the actual recipient and acceptance.
