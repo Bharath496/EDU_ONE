@@ -1,8 +1,8 @@
 # EDU_ONE / Know Envi — Project Status
 
-Status reviewed: 29 November 2026  
+Status reviewed: 3 December 2026  
 Working branch: `know-envi-rebuild`  
-Latest verified code checkpoint before this documentation refresh: `9fe05c1a2bfd9763221747c6b8a2b5d8f29deb6a`. The API suite, all nineteen Alembic migrations, Docker Compose configuration, API image build, PostgreSQL/API readiness integration and Windows PowerShell syntax checks passed on that code commit. Frontend lint, TypeScript check, static build and local Next.js server/signup smoke test were in progress when the documentation-only update was made; see the latest Project CI run for the final result.  
+Latest full Project CI checkpoint: `968c8d2c8e5a18655fc48a14837fd76d209bddc3`. The frontend lint, TypeScript check, production build and local Next.js server/signup smoke test passed; the API suite passed **147 tests**, all 20 Alembic migrations validated, Docker Compose configuration and API image build passed, the PostgreSQL/API readiness integration stack passed, and Windows PowerShell syntax checks passed. The dependency-lock refresh workflow at `bf016ba0fe9e756fee5a9639f0a8228f6a8d97ad` also passed clean root and frontend `npm ci` installs plus frontend lint, typecheck and production build. The CI workflows are being switched to enforce those lockfiles; the resulting full CI run is the final verification gate.  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -27,7 +27,7 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - College Admin user-management UI can assign Faculty to course scopes and Class Advisors to class scopes. Assignment creation is idempotent and prevents a second advisor from taking an occupied class.
 - Scoped RBAC now applies scope checks only to data permissions; self-service leave permissions and explicitly institution-wide grants are not accidentally blocked by a role's general scope type.
 - The static GitHub Pages portfolio disables institutional sign-in/registration because it has no backend. The connected local-server build enables those entry points.
-- Eighteen Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating and private assignment files.
+- Twenty Alembic migrations covering identity/audit, courses/attendance, assessments, fees, library, announcements/support, timetable/calendar, placements, leave requests, formal academic structure, institution grading policies, hall tickets/seating, private assignment files, role-aware registration, rate limiting and platform-owner onboarding.
 - Password hashing with PBKDF2-HMAC-SHA256 and per-password salts.
 - Short-lived signed access tokens and database-stored hashed refresh tokens with rotation/revocation.
 - HttpOnly refresh-cookie settings and trusted-origin checks for login, public registration, refresh and logout.
@@ -73,14 +73,14 @@ These are CI results at the named commits, not a claim that every later commit h
 | `6d390b7c4b262286efbdf0f8aa43429a16238142` | Full CI passed after role-aware registration, parent verification, scoped role assignment, local server output and session separation: frontend lint/typecheck, static export and local Next server/signup smoke test; API suite **124 passed**; eighteen-migration validation; Compose config; API image build; PostgreSQL/API integration; Windows PowerShell parsing; Python/npm security audits passed |
 | `31343e7cf3913aa9df7ce9e56161cb233e5ab07e` | Re-ran the full suite after frontend warning cleanup: frontend lint/typecheck, static export and local Next server/signup smoke test; API suite **124 passed**; eighteen-migration validation; Compose config; API image build; PostgreSQL/API integration; Windows PowerShell parsing; Python/npm security audits passed |
 
-The latest verified code commit includes the complete role-aware registration and approval workflow, parent relationship verification, scoped Faculty/Class Advisor assignment, the scoped-permission correction, local server output, same-host API cookie behavior, demo/institutional route separation, and the existing academic, finance, attendance, examination, grading, library, placement, support and private file workflows. Frontend lint warnings in alerts/attendance and the avatar image component were also addressed. See [final Project CI run 46245120692](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120692) and [dependency audit run 46245120671](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120671).
+The latest verified code commit includes the complete role-aware registration and approval workflow, parent relationship verification, scoped Faculty/Class Advisor assignment, the scoped-permission correction, local server output, same-host API cookie behavior, demo/institutional route separation, and the existing academic, finance, attendance, examination, grading, library, placement, support and private file workflows. The published-results analytics defect was fixed: risk analytics now reads published result rows after the exam lifecycle moves to `completed`; a regression fixture covers that state. Frontend lint warnings in alerts/attendance and the avatar image component were also addressed. See [final Project CI run 46245120692](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120692) and [dependency audit run 46245120671](https://github.com/Bharath496/EDU_ONE/actions/runs/46245120671).
 
-## Platform Owner and institution authorization foundation — 1 December 2026
+## Platform Owner and institution authorization foundation — 1–3 December 2026
 
 - Shared password policy updated: all newly created or reset passwords must be at least 8 characters and include uppercase, lowercase, a number and a special character. Backend validation is authoritative; signup and invitation forms mirror the rule. Existing credentials remain usable for sign-in until changed.
 
 
-A separate implementation branch, `platform-owner-foundation`, adds a platform layer that is independent of the institution-user system.
+The `know-envi-rebuild` working branch includes the platform-owner foundation, independent of the institution-user system. It is part of PR #1 and has not been merged into `main` or promoted to Production.
 
 - Platform Owner identity and sessions use their own tables and an explicitly typed access token; the platform token cannot authenticate against institutional routes, and institutional tokens cannot authenticate against platform-owner routes.
 - One-time operator bootstrap creates Bharath (`k.bharath6474@gmail.com`) with the display title Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
@@ -91,7 +91,7 @@ A separate implementation branch, `platform-owner-foundation`, adds a platform l
 - Platform Owner can list institutions, suspend/reactivate active institutions with a reason, and inspect platform audit history. Platform privileges do not grant access to private institutional student, parent, staff, academic, finance, file or messaging records.
 - Frontend includes separate Platform Owner sign-in, database-backed owner console, public institution application form and first-admin invitation acceptance page.
 - Added migration 0020, focused API tests, setup documentation and safe environment placeholders. No additional third-party Python/npm package is required; invitation email uses Python's standard SMTP/TLS libraries.
-- Production migration, owner bootstrap, SMTP configuration and redeployment are not yet performed. The feature branch is not merged into `know-envi-rebuild` or `main`.
+- Production migration, owner bootstrap, SMTP configuration and redeployment are not part of this Preview verification. The work remains in PR #1 and is not merged into `main`.
 
 ### Platform onboarding configuration
 
@@ -99,7 +99,7 @@ Required production configuration includes database/JWT secrets, exact trusted/C
 
 ## Remaining work before a production pilot
 
-- College Admin invitation delivery is implemented through configured SMTP with single-use expiring tokens. Email verification for public institutional signups, owner/admin password reset, recovery, MFA, and production-ready abuse controls remain incomplete.
+- College Admin invitation delivery supports configured SMTP and a manual one-time Gmail handoff fallback. Production SMTP is not configured. Email verification for public institutional signups, owner/admin password reset, recovery, MFA, and production-ready abuse controls remain incomplete.
 - Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
 - Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
 - Same-site frontend/API deployment configuration for refresh-cookie reliability and production verification of the separate platform refresh-cookie path.
@@ -144,3 +144,14 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - IP and account identifiers are HMAC-keyed before storage; raw IP addresses and email addresses are not persisted in the rate-limit table.
 - A successful sign-in clears the matching client/account attempt history. Old attempt records are pruned after 24 hours.
 - Added an API regression test for the sign-in threshold. Full CI and dependency audit are being re-run on the resulting branch commit.
+
+
+## Current branch verification and release gates — 3 December 2026
+
+- Frontend dependency manifests now have independent, generated npm lockfiles: the root lockfile matches the root manifest, and `apps/web/package-lock.json` resolves the declared Next.js 15.5.29 frontend. The lockfiles were generated with Node.js 24 and verified using clean `npm ci` installs.
+- Project CI, dependency audit and GitHub Pages build workflows now use Node.js 24 (matching the Vercel frontend project's configured Node major) and deterministic npm installs. GitHub Actions were upgraded to current Node 24-compatible major versions.
+- A lockfile refresh workflow runs when either npm manifest changes, regenerates both lockfiles, validates clean installs and frontend checks, and commits the lockfile update to the working branch.
+- Preview database isolation remains database-level: `edu_one_preview` is separate from Production's `neondb`, but both reside on the same Neon endpoint/cluster. Preview readiness and ABC academic registration options were previously verified with HTTP 200; the Preview database has no Platform Owner bootstrap account.
+- The first College Admin invitation and pending student approval require authenticated, browser-level testing with the intended accounts. No administrator invitation has been sent, and no student request has been approved or rejected by this work.
+- Production SMTP is not configured. Do not treat the manual Gmail handoff as proof of delivery; verify the actual recipient and acceptance.
+- The Vercel Hobby team has previously received a daily deployment-rate-limit response. Avoid unnecessary Preview deployments; CI is the authoritative code check while Vercel capacity is constrained.

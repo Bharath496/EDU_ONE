@@ -5,7 +5,7 @@ The institutional endpoint `GET /v1/analytics/student-risk` is a transparent rul
 ## Data included
 
 - Attendance records from **locked** attendance sessions only.
-- Published marks from exams whose result and exam status are both published.
+- Published marks from result rows where `ExamResult.is_published` is true. Publishing results moves an exam's lifecycle status to `completed`; analytics follows the published-result flag rather than filtering only for an exam status of `published`.
 - Student profiles are filtered by the caller's institution and role scope.
 - HODs see their department scope; Class Advisors see their class scope; institution-level report roles see only their institution.
 

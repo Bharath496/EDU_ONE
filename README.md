@@ -13,7 +13,7 @@ EDU_ONE now has two deliberately separate backends:
 - **Portfolio demo:** fictional browser-local records and legacy in-memory FastAPI routes. The legacy routes are disabled by default. Enable `EDUONE_DEMO_MODE=true` only for an isolated local demo; never expose that mode publicly.
 - **Institutional API:** versioned `/v1` routes backed by SQLAlchemy and PostgreSQL. These routes use password-verified accounts, short-lived access tokens, rotating HttpOnly refresh cookies, tenant-aware records, server-side role/scope checks and audit events.
 
-The institutional API requires `DATABASE_URL` and a strong `JWT_SECRET_KEY`. Run the migrations before using it. The institutional sign-in screen requires an account provisioned by the first College Admin. No real college records, payment provider or production identity service is configured in the hosted GitHub Pages demo.
+The institutional API requires `DATABASE_URL` and a strong `JWT_SECRET_KEY`. Run the migrations before using it. The institutional sign-in screen requires an account provisioned by the first College Admin. The hosted GitHub Pages output is a static demo and does not provide the institutional API, database or production identity service.
 
 **Do not use the browser-local demo workspace for real institutional records.**
 
@@ -207,7 +207,7 @@ Financial reporting is role-restricted.
 
 ## Platform Owner and institution authorization
 
-The `platform-owner-foundation` branch adds a separate Platform Owner identity and database-backed institution onboarding. It is intentionally distinct from College Admin and does not inherit access to private institutional student, staff, academic or financial records.
+The `know-envi-rebuild` working branch (tracked in [PR #1](https://github.com/Bharath496/EDU_ONE/pull/1)) includes a separate Platform Owner identity and database-backed institution onboarding. It is intentionally distinct from College Admin and does not inherit access to private institutional student, staff, academic or financial records.
 
 - separate platform-owner sign-in and refresh sessions
 - public institution applications and owner review decisions
@@ -216,7 +216,7 @@ The `platform-owner-foundation` branch adds a separate Platform Owner identity a
 - institution activation/suspension and platform audit history
 - one-time bootstrap for the founder account; no default password is committed
 
-This branch is a draft pull request and is not yet merged or deployed. The legacy browser-local platform store described in earlier UI paths is not an authority for real institutions.
+This work remains an open pull request and is not merged into `main` or released to Production. The legacy browser-local platform store described in earlier UI paths is not an authority for real institutions.
 
 ## Local development demo
 
