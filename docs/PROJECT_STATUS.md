@@ -155,3 +155,8 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - The first College Admin invitation and pending student approval require authenticated, browser-level testing with the intended accounts. No administrator invitation has been sent, and no student request has been approved or rejected by this work.
 - Production SMTP is not configured. Do not treat the manual Gmail handoff as proof of delivery; verify the actual recipient and acceptance.
 - The Vercel Hobby team has previously received a daily deployment-rate-limit response. Avoid unnecessary Preview deployments; CI is the authoritative code check while Vercel capacity is constrained.
+
+
+### Final Preview verification — 3 December 2026
+
+The latest Preview deployments for commit `4b8c723692e967d44014fccb1ee14c1a36379051` are READY for both frontend and API. The public frontend routes `/`, `/platform/sign-in`, `/auth/sign-up` and `/platform/accept-invitation` returned HTTP 200. The Preview API `/ready` endpoint returned HTTP 200 with the database connected, and ABC registration options returned 4 departments, 6 programmes and 36 classes. The Preview bootstrap status remains `owner_exists=false`; therefore the first-admin invitation and student-approval workflows have not been exercised end-to-end with authenticated accounts.
