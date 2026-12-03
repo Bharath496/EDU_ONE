@@ -119,7 +119,6 @@ def student_risk_report(
                 ExamResult.student_profile_id.in_(profile_ids),
                 ExamResult.is_published.is_(True),
                 Exam.institution_id == principal.institution.id,
-                Exam.status == "published",
             )
             .group_by(ExamResult.student_profile_id)
         ).all()
