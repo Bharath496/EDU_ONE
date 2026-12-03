@@ -4,12 +4,12 @@ The institutional endpoint `GET /v1/analytics/student-risk` is a transparent rul
 
 ## Data included
 
-- Attendance records from **locked** attendance sessions only.
+- Attendance records from **locked and complete** attendance sessions only. Teachers may save attendance in batches, but a session cannot be locked until every active enrolled student has a record. Empty course rosters cannot be locked.
 - Published marks from result rows where `ExamResult.is_published` is true. Publishing results moves an exam's lifecycle status to `completed`; analytics follows the published-result flag rather than filtering only for an exam status of `published`.
 - Student profiles are filtered by the caller's institution and role scope.
 - HODs see their department scope; Class Advisors see their class scope; institution-level report roles see only their institution.
 
-Open attendance sessions and unpublished marks are deliberately excluded so incomplete data does not appear as a poor result.
+Open or incomplete attendance sessions and unpublished marks are deliberately excluded so incomplete data does not appear as a poor result.
 
 ## Calculation
 
