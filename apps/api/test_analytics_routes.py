@@ -90,7 +90,7 @@ def analytics_client(monkeypatch: pytest.MonkeyPatch):
             code="IA01", title="Internal Assessment", exam_type="internal",
             start_at=datetime.now(timezone.utc) - timedelta(days=3),
             end_at=datetime.now(timezone.utc) - timedelta(days=3) + timedelta(hours=1),
-            max_marks=100, status="published", created_by=admin.id,
+            max_marks=100, status="completed", created_by=admin.id,
         )
         db.add(exam)
         db.flush()
