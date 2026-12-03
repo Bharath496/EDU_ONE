@@ -6,7 +6,6 @@ on:
     paths:
       - "package.json"
       - "apps/web/package.json"
-      - ".github/workflows/refresh-npm-lockfiles.yml"
   workflow_dispatch:
 
 permissions:
