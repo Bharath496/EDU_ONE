@@ -7,8 +7,8 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/lib/auth-store'
-import { usePlatformStore } from '@/lib/platform-store'
-import { getQuickActions, getWorkspaceNavigation } from '@/lib/navigation'
+import { api } from '@/lib/api'
+import { getInstitutionalNavigation, getQuickActions, getWorkspaceNavigation } from '@/lib/navigation'
 
 interface SidebarProps {
   isOpen: boolean
@@ -20,21 +20,20 @@ interface SidebarProps {
 export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, clearAuth } = useAuthStore()
-  const rolePermissions = usePlatformStore((state) => state.rolePermissions)
+  const { user, token, clearAuth } = useAuthStore()
+  const isLiveInstitutional = Boolean(token && token !== 'demo-session')
 
   if (!user) return null
 
-  const allowedHrefs =
-    user.role === 'Super Admin'
-      ? undefined
-      : rolePermissions[user.role as keyof typeof rolePermissions]
-  const navigation = getWorkspaceNavigation(user.role, allowedHrefs)
-  const quickActions = getQuickActions(user.role).filter(
-    (action) => user.role === 'Super Admin' || !allowedHrefs || allowedHrefs.includes(action.href)
-  )
+  const navigation = isLiveInstitutional
+    ? getInstitutionalNavigation(user.role)
+    : getWorkspaceNavigation(user.role)
+  const quickActions = isLiveInstitutional ? [] : getQuickActions(user.role)
 
-  const signOut = () => {
+  const signOut = async () => {
+    if (token && token !== 'demo-session') {
+      try { await api.logout() } catch { /* Clear local state even if the API is unavailable. */ }
+    }
     clearAuth()
     onClose()
     router.push('/')
@@ -58,14 +57,14 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
         )}
       >
         <div className={cn('flex h-16 items-center border-b border-slate-100', collapsed ? 'justify-center px-2' : 'justify-between px-4')}>
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-3" onClick={onClose}>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-600 text-lg font-bold text-white">
+          <Link href={isLiveInstitutional ? "/institutional" : "/dashboard"} className="flex min-w-0 items-center gap-3" onClick={onClose}>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#172554] text-lg font-bold text-white">
               E
             </div>
             {!collapsed && (
               <div className="min-w-0">
                 <p className="truncate font-bold tracking-tight text-slate-950">EDU_ONE</p>
-                <p className="truncate text-[11px] text-slate-400">College OS Demo</p>
+                <p className="truncate text-[11px] text-slate-400">Institution workspace</p>
               </div>
             )}
           </Link>
@@ -85,7 +84,7 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
           <nav className="space-y-1">
             {navigation.map((item) => {
               const Icon = item.icon
-              const active = pathname === item.href || pathname.startsWith(item.href + '/')
+              const active = item.href === '/institutional' ? pathname === '/institutional' : pathname === item.href || pathname.startsWith(item.href + '/')
               return (
                 <Link
                   key={item.href}
@@ -96,11 +95,11 @@ export function Sidebar({ isOpen, onClose, onToggleCollapse, collapsed }: Sideba
                     'flex items-center rounded-xl text-sm font-medium transition-colors',
                     collapsed ? 'justify-center px-2 py-3' : 'gap-3 px-3 py-2.5',
                     active
-                      ? 'bg-primary-50 text-primary-700'
+                      ? 'bg-indigo-50 text-indigo-800'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-950'
                   )}
                 >
-                  <Icon className={cn('h-5 w-5 shrink-0', active && 'text-primary-600')} />
+                  <Icon className={cn('h-5 w-5 shrink-0', active && 'text-indigo-700')} />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </Link>
               )

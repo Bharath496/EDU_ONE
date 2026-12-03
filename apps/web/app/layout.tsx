@@ -7,32 +7,30 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
 export const metadata: Metadata = {
   title: {
-    default: 'EDU_ONE | College Operating System Demo',
+    default: 'EDU_ONE | Institution Management',
     template: '%s | EDU_ONE',
   },
-  description:
-    'A portfolio-grade multi-role college operating system demo with connected student, attendance, academic, fee, library, reporting and analytics workflows.',
-  keywords: ['college management', 'student management', 'attendance', 'education technology', 'Next.js', 'FastAPI'],
+  description: 'EDU_ONE is an integrated college management platform for academic administration, campus operations, communication and institutional reporting.',
+  keywords: ['college management', 'institution management', 'student information system', 'attendance', 'academic administration'],
   creator: 'EDU_ONE',
   manifest: '/EDU_ONE/manifest.webmanifest',
   robots: 'index, follow',
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    url: 'https://bharath496.github.io/EDU_ONE/',
-    title: 'EDU_ONE | College Operating System Demo',
-    description: 'Interactive multi-role college operations portfolio project built with Next.js, TypeScript and FastAPI.',
+    title: 'EDU_ONE | Institution Management',
+    description: 'One connected workspace for academic administration and campus operations.',
     siteName: 'EDU_ONE',
   },
   twitter: {
     card: 'summary',
-    title: 'EDU_ONE | College Operating System Demo',
-    description: 'Interactive multi-role college operations portfolio project.',
+    title: 'EDU_ONE | Institution Management',
+    description: 'One connected workspace for academic administration and campus operations.',
   },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0f172a',
+  themeColor: '#172554',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
@@ -41,7 +39,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} antialiased`}>
-      <body className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      <body className="min-h-screen bg-[#f7f8fc] font-sans text-slate-900">
         <Providers>{children}</Providers>
       </body>
     </html>

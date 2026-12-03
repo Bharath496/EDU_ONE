@@ -1,10 +1,14 @@
 name: Project CI
 
+concurrency:
+  group: eduone-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
-    branches: [main]
+    branches: [main, know-envi-rebuild]
   pull_request:
-    branches: [main]
+    branches: [main, know-envi-rebuild]
 
 permissions:
   contents: read
@@ -14,15 +18,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install web dependencies
-        run: npm --prefix apps/web install --no-audit --no-fund
+        run: npm --prefix apps/web ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint:web
 
       - name: Typecheck
         run: npm run typecheck:web
@@ -30,14 +37,36 @@ jobs:
       - name: Build
         run: npm run build:web
 
+      - name: Validate local Next.js server build and signup route
+        working-directory: apps/web
+        env:
+          GITHUB_ACTIONS: "false"
+          NEXT_OUTPUT_MODE: "server"
+          NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED: "true"
+        run: |
+          npm run build
+          npm run start -- --hostname 127.0.0.1 > next-start.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --location http://127.0.0.1:3000/auth/sign-up > /tmp/eduone-signup.html; then
+              if grep -q "Create your account" /tmp/eduone-signup.html; then
+                exit 0
+              fi
+            fi
+            sleep 2
+          done
+          cat next-start.log
+          exit 1
+
   api:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Use Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -47,4 +76,73 @@ jobs:
         run: pip install -r apps/api/requirements.txt
 
       - name: Test API
-        run: python -m pytest apps/api/test_main.py -q
+        run: python -m pytest apps/api -q
+
+      - name: Validate database migration
+        run: alembic upgrade head
+        working-directory: apps/api
+        env:
+          DATABASE_URL: sqlite:///./ci.db
+
+      - name: Validate Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-url-safe-password
+          JWT_SECRET_KEY: ci-only-secret-with-at-least-32-bytes
+        run: docker compose config --quiet
+
+      - name: Build API container
+        run: docker build --tag eduone-api:ci apps/api
+
+      - name: Start PostgreSQL and API integration stack
+        env:
+          POSTGRES_PASSWORD: ci-url-safe-password
+          JWT_SECRET_KEY: ci-only-secret-with-at-least-32-bytes
+        run: |
+          if ! docker compose up --build -d; then
+            docker compose ps
+            docker compose logs --no-color migrate db api
+            exit 1
+          fi
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps
+          docker compose logs
+          exit 1
+
+      - name: Stop integration stack
+        if: always()
+        env:
+          POSTGRES_PASSWORD: ci-url-safe-password
+          JWT_SECRET_KEY: ci-only-secret-with-at-least-32-bytes
+        run: docker compose down --volumes
+
+
+  windows-scripts:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          $scripts = Get-ChildItem -Path scripts -Filter *.ps1 -File
+          if (-not $scripts) { throw "No PowerShell scripts were found." }
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List
+              throw "PowerShell syntax validation failed for $($script.Name)."
+            }
+            Write-Host "PowerShell syntax OK: $($script.Name)"
+          }

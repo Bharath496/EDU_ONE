@@ -1,6 +1,7 @@
 'use client'
 
 import React, { forwardRef, type HTMLAttributes } from 'react'
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { getInitials } from '@/lib/utils'
 
@@ -22,6 +23,8 @@ const sizeClasses = {
   xl: 'w-16 h-16 text-xl',
   '2xl': 'w-24 h-24 text-2xl',
 }
+
+const pixelSizes = { xs: 24, sm: 32, md: 40, lg: 48, xl: 64, '2xl': 96 }
 
 const statusSizes = {
   xs: 'w-1.5 h-1.5',
@@ -60,9 +63,13 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
       >
         <div className={cn(sizeClass, shapeClass, 'overflow-hidden bg-slate-100 flex items-center justify-center')}>
           {src ? (
-            <img
+            <Image
               src={src}
               alt={alt || name || 'Avatar'}
+              width={pixelSizes[size]}
+              height={pixelSizes[size]}
+              sizes={`${pixelSizes[size]}px`}
+              unoptimized
               className="w-full h-full object-cover"
             />
           ) : name ? (

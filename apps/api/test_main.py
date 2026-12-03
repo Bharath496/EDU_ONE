@@ -1,9 +1,23 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from main import StudentSignal, app, calculate_risk
 
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def enable_demo_mode_for_legacy_demo_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Existing endpoint tests intentionally exercise the fictional demo API.
+    monkeypatch.setenv("EDUONE_DEMO_MODE", "true")
+
+
+def test_business_routes_are_disabled_without_explicit_demo_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("EDUONE_DEMO_MODE", raising=False)
+    response = client.get("/students")
+    assert response.status_code == 503
+    assert response.json()["code"] == "DEMO_API_DISABLED"
 
 
 def test_health() -> None:
@@ -177,3 +191,28 @@ def test_support_ticket_workflow() -> None:
     )
     assert updated.status_code == 200
     assert updated.json()["status"] == "resolved"
+
+
+
+def test_readiness_fails_closed_without_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    from database import get_engine
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    get_engine.cache_clear()
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Database is not ready"
+    get_engine.cache_clear()
+
+
+def test_readiness_checks_database_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    from database import get_engine
+
+    monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+    get_engine.cache_clear()
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "database": "connected"}
+    engine = get_engine()
+    get_engine.cache_clear()
+    engine.dispose()

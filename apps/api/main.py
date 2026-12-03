@@ -1,34 +1,242 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import asynccontextmanager
+from pathlib import Path
+import os
 from datetime import date, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
+from sqlalchemy.exc import SQLAlchemyError
+
+from database import get_engine
+from models import AcademicClass, AcademicProgramme, Department, Institution
+
+from auth_routes import router as institutional_auth_router
+from platform_routes import router as platform_router
+from audit_routes import router as audit_router
+from analytics_routes import router as analytics_router
+from student_routes import router as student_router
+from academic_routes import attendance_router, courses_router
+from assessment_routes import assignment_router, exam_router, result_router
+from fee_routes import router as fee_router
+from user_routes import router as user_admin_router
+from library_routes import router as library_router
+from communication_routes import announcements_router, support_router
+from timetable_routes import calendar_router, timetable_router
+from placement_routes import router as placement_router
+from leave_routes import router as leave_router
+from structure_routes import router as structure_router
+from grading_routes import policy_router as grading_policy_router, gpa_router
+from hall_ticket_routes import router as hall_ticket_router
+from hr_routes import router as hr_router
+
+
+def _auto_migrate_preview_database() -> None:
+    """Apply schema migrations to preview database branches before serving requests."""
+    if os.getenv("VERCEL_ENV", "").strip().lower() != "preview":
+        return
+    if os.getenv("EDUONE_AUTO_MIGRATE_PREVIEW_DB", "").strip().lower() not in {"1", "true", "yes"}:
+        return
+    if not os.getenv("DATABASE_URL", "").strip():
+        raise RuntimeError("DATABASE_URL is required for preview database migrations")
+
+    migration_lock = 731904220
+    engine = get_engine()
+    with engine.connect() as connection:
+        connection.execute(text("SELECT pg_advisory_lock(:lock_id)"), {"lock_id": migration_lock})
+        connection.commit()
+        try:
+            config = AlembicConfig(str(Path(__file__).resolve().parent / "alembic.ini"))
+            config.set_main_option("script_location", str(Path(__file__).resolve().parent / "migrations"))
+            config.attributes["connection"] = connection
+            alembic_command.upgrade(config, "head")
+        finally:
+            connection.execute(text("SELECT pg_advisory_unlock(:lock_id)"), {"lock_id": migration_lock})
+            connection.commit()
+
+
+def _seed_preview_abc_structure() -> None:
+    """Seed only non-personal ABC academic structure into isolated preview branches."""
+    if os.getenv("VERCEL_ENV", "").strip().lower() != "preview":
+        return
+    if os.getenv("EDUONE_SEED_PREVIEW_ABC", "").strip().lower() not in {"1", "true", "yes"}:
+        return
+
+    department_specs = [
+        ("AIDS", "Artificial Intelligence & Data Science"),
+        ("COM", "Commerce"),
+        ("CSIT", "Computer Science & Information Technology"),
+        ("MGT", "Management Studies"),
+    ]
+    programme_specs = [
+        ("BSC-AIML", "AIDS", "B.Sc Artificial Intelligence & Machine Learning", "BSC-AIML"),
+        ("BSC-CS", "CSIT", "B.Sc Computer Science", "BSC-CS"),
+        ("BSC-DS", "AIDS", "B.Sc Data Science", "BSC-DS"),
+        ("BBA", "MGT", "Bachelor of Business Administration", "BBA"),
+        ("BCOM", "COM", "Bachelor of Commerce", "BCOM"),
+        ("BCA", "CSIT", "Bachelor of Computer Applications", "BCA"),
+    ]
+
+    with Session(get_engine()) as db:
+        institution = db.scalar(select(Institution).where(Institution.code == "ABC"))
+        if institution is None:
+            institution = Institution(name="ABC College", code="ABC", is_active=True, onboarding_status="active")
+            db.add(institution)
+            db.flush()
+
+        departments: dict[str, Department] = {}
+        for code, name in department_specs:
+            department = db.scalar(select(Department).where(
+                Department.institution_id == institution.id,
+                Department.code == code,
+            ))
+            if department is None:
+                department = Department(institution_id=institution.id, code=code, name=name)
+                db.add(department)
+                db.flush()
+            departments[code] = department
+
+        programmes: list[tuple[str, str, str, str, AcademicProgramme]] = []
+        for code, department_code, name, class_prefix in programme_specs:
+            programme = db.scalar(select(AcademicProgramme).where(
+                AcademicProgramme.institution_id == institution.id,
+                AcademicProgramme.code == code,
+            ))
+            if programme is None:
+                programme = AcademicProgramme(
+                    institution_id=institution.id,
+                    department_id=departments[department_code].id,
+                    code=code,
+                    name=name,
+                    award_level="UG",
+                    duration_semesters=6,
+                )
+                db.add(programme)
+                db.flush()
+            programmes.append((code, department_code, name, class_prefix, programme))
+
+        for _, department_code, programme_name, class_prefix, programme in programmes:
+            for semester in range(1, 7):
+                class_code = f"{class_prefix}-S{semester:02d}-A"
+                existing = db.scalar(select(AcademicClass.id).where(
+                    AcademicClass.institution_id == institution.id,
+                    AcademicClass.code == class_code,
+                ))
+                if existing:
+                    continue
+                db.add(AcademicClass(
+                    institution_id=institution.id,
+                    department_id=departments[department_code].id,
+                    programme_id=programme.id,
+                    code=class_code,
+                    name=f"{programme_name} - Semester {semester} - Section A",
+                    academic_year="2026-27",
+                    semester=semester,
+                    section="A",
+                ))
+        db.commit()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    _auto_migrate_preview_database()
+    _seed_preview_abc_structure()
+    yield
 
 
 app = FastAPI(
     title="EDU_ONE API",
-    version="0.5.0",
+    lifespan=lifespan,
+    version="0.6.0",
     description=(
-        "Zero-cost in-memory demo API for the EDU_ONE portfolio project. "
-        "It is intentionally not a production student-information system."
+        "EDU_ONE API. Versioned institutional routes use PostgreSQL-backed identity, "
+        "tenant-scoped records and server-side authorization. Legacy unversioned demo "
+        "routes are disabled unless explicitly enabled for isolated local demonstrations."
     ),
 )
+
+
+# Legacy unversioned endpoints are fictional, in-memory demo routes. Keep them
+# disabled unless a developer explicitly opts into local demo mode. Versioned
+# /v1 routes are separate and enforce database-backed authentication/authorization.
+DEMO_MODE_ENV = "EDUONE_DEMO_MODE"
+DEMO_SAFE_PATHS = {"/", "/health", "/ready", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+
+
+@app.middleware("http")
+async def require_explicit_demo_mode(request: Request, call_next):
+    demo_enabled = os.getenv(DEMO_MODE_ENV, "false").strip().lower() in {"1", "true", "yes"}
+    if not demo_enabled and request.url.path not in DEMO_SAFE_PATHS and not request.url.path.startswith("/v1/"):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "The demo API is disabled. Configure a production identity, database, and authorization layer before enabling institutional routes.",
+                "code": "DEMO_API_DISABLED",
+            },
+        )
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def add_security_response_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if request.url.path.startswith("/v1/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:3000",
-        "https://bharath496.github.io",
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:3000,https://bharath496.github.io",
+        ).split(",")
+        if origin.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(institutional_auth_router)
+app.include_router(platform_router)
+app.include_router(audit_router)
+app.include_router(analytics_router)
+app.include_router(student_router)
+app.include_router(courses_router)
+app.include_router(attendance_router)
+app.include_router(exam_router)
+app.include_router(result_router)
+app.include_router(assignment_router)
+app.include_router(fee_router)
+app.include_router(user_admin_router)
+app.include_router(library_router)
+app.include_router(announcements_router)
+app.include_router(support_router)
+app.include_router(timetable_router)
+app.include_router(calendar_router)
+app.include_router(placement_router)
+app.include_router(leave_router)
+app.include_router(structure_router)
+app.include_router(grading_policy_router)
+app.include_router(gpa_router)
+app.include_router(hall_ticket_router)
+app.include_router(hr_router)
 
 
 Role = Literal["Super Admin", "College Admin", "Faculty", "Student", "Parent", "Staff"]
@@ -319,12 +527,24 @@ def find_or_404(rows: list[dict[str, Any]], item_id: str, label: str) -> dict[st
 
 @app.get("/")
 def root() -> dict[str, str]:
-    return {"name": "EDU_ONE API", "version": "0.5.0", "docs": "/docs", "mode": "in-memory demo"}
+    return {"name": "EDU_ONE API", "version": "0.6.0", "docs": "/docs", "mode": "institutional API; legacy demo routes disabled by default"}
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "mode": "demo"}
+    """Liveness probe; does not imply database connectivity."""
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def readiness() -> dict[str, str]:
+    """Readiness probe for deployments that require the institutional database."""
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except (RuntimeError, SQLAlchemyError) as exc:
+        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+    return {"status": "ready", "database": "connected"}
 
 
 @app.post("/auth/login")
