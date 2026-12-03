@@ -160,8 +160,27 @@ def test_attendance_requires_enrolment_and_locked_sessions_are_immutable(academi
         "records": [{"student_profile_id": "not-enrolled", "status": "present"}],
     })
     assert bad.status_code == 422
+    empty_lock = client.post(f"/v1/attendance/sessions/{session['id']}/lock", headers=faculty_headers)
+    assert empty_lock.status_code == 409
+    assert "2 active enrolled student(s)" in empty_lock.json()["detail"]
+
+    partial = client.post(f"/v1/attendance/sessions/{session['id']}/records", headers=faculty_headers, json={
+        "records": [{"student_profile_id": ids["profile1"], "status": "present"}],
+    })
+    assert partial.status_code == 200
+    partial_lock = client.post(f"/v1/attendance/sessions/{session['id']}/lock", headers=faculty_headers)
+    assert partial_lock.status_code == 409
+    assert "1 active enrolled student(s)" in partial_lock.json()["detail"]
+
+    complete = client.post(f"/v1/attendance/sessions/{session['id']}/records", headers=faculty_headers, json={
+        "records": [{"student_profile_id": ids["profile2"], "status": "absent"}],
+    })
+    assert complete.status_code == 200
     locked = client.post(f"/v1/attendance/sessions/{session['id']}/lock", headers=faculty_headers)
     assert locked.status_code == 200
+    duplicate_lock = client.post(f"/v1/attendance/sessions/{session['id']}/lock", headers=faculty_headers)
+    assert duplicate_lock.status_code == 409
+
     after_lock = client.post(f"/v1/attendance/sessions/{session['id']}/records", headers=faculty_headers, json={
         "records": [{"student_profile_id": ids["profile1"], "status": "present"}],
     })

@@ -67,6 +67,20 @@ def _scope_ids(principal: AuthPrincipal, scope_type: str, permissions: set[str])
     }
 
 
+def _active_course_roster_ids(db: Session, institution_id: str, course_id: str) -> set[str]:
+    return set(db.scalars(
+        select(CourseEnrollment.student_profile_id)
+        .join(StudentProfile, StudentProfile.id == CourseEnrollment.student_profile_id)
+        .where(
+            CourseEnrollment.institution_id == institution_id,
+            CourseEnrollment.course_id == course_id,
+            CourseEnrollment.status == "active",
+            StudentProfile.institution_id == institution_id,
+            StudentProfile.is_active.is_(True),
+        )
+    ).all())
+
+
 def _course_dict(course: AcademicCourse) -> dict:
     return {
         "id": course.id,
@@ -372,7 +386,7 @@ def mark_attendance(
     session = db.scalar(select(AttendanceSession).where(
         AttendanceSession.id == session_id,
         AttendanceSession.institution_id == principal.institution.id,
-    ))
+    ).with_for_update())
     if session is None:
         raise HTTPException(status_code=404, detail="Attendance session not found")
     if session.status != "open":
@@ -383,13 +397,8 @@ def mark_attendance(
     student_ids = [item.student_profile_id for item in payload.records]
     if len(set(student_ids)) != len(student_ids):
         raise HTTPException(status_code=422, detail="Duplicate student IDs are not allowed")
-    enrolled = set(db.scalars(select(CourseEnrollment.student_profile_id).where(
-        CourseEnrollment.institution_id == principal.institution.id,
-        CourseEnrollment.course_id == course.id,
-        CourseEnrollment.status == "active",
-        CourseEnrollment.student_profile_id.in_(student_ids),
-    )).all())
-    if enrolled != set(student_ids):
+    enrolled = _active_course_roster_ids(db, principal.institution.id, course.id)
+    if not set(student_ids).issubset(enrolled):
         raise HTTPException(status_code=422, detail="Attendance can only be marked for active students enrolled in this course")
     existing_rows = db.scalars(select(AttendanceRecord).where(
         AttendanceRecord.session_id == session.id,
@@ -435,11 +444,28 @@ def lock_attendance_session(
     session = db.scalar(select(AttendanceSession).where(
         AttendanceSession.id == session_id,
         AttendanceSession.institution_id == principal.institution.id,
-    ))
+    ).with_for_update())
     if session is None:
         raise HTTPException(status_code=404, detail="Attendance session not found")
+    if session.status != "open":
+        raise HTTPException(status_code=409, detail="This attendance session is already locked")
     course = _load_course(db, principal, session.course_id)
     _authorize_course(principal, course, "attendance.write")
+
+    enrolled_ids = _active_course_roster_ids(db, principal.institution.id, course.id)
+    if not enrolled_ids:
+        raise HTTPException(status_code=409, detail="Attendance cannot be locked because the course has no active enrolled students")
+    recorded_ids = set(db.scalars(select(AttendanceRecord.student_profile_id).where(
+        AttendanceRecord.institution_id == principal.institution.id,
+        AttendanceRecord.session_id == session.id,
+    )).all())
+    missing_count = len(enrolled_ids - recorded_ids)
+    if missing_count:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Attendance is incomplete: {missing_count} active enrolled student(s) still need a record",
+        )
+
     session.status = "locked"
     db.add(AuditEvent(
         institution_id=principal.institution.id,
@@ -447,7 +473,7 @@ def lock_attendance_session(
         action="attendance.session.locked",
         resource_type="attendance_session",
         resource_id=session.id,
-        details={},
+        details={"enrolled_count": len(enrolled_ids)},
     ))
     db.commit()
     return {"session_id": session.id, "status": session.status}
