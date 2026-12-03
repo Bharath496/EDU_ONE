@@ -168,17 +168,17 @@ The architecture review uses the following external design references as checks,
 
 ## 8.1. Preview database and invitation delivery repairs
 
-- Vercel preview deployments now run Alembic migrations during FastAPI lifespan only when `VERCEL_ENV=preview` and the preview-only `EDUONE_AUTO_MIGRATE_PREVIEW_DB=true` flag is present. A PostgreSQL advisory lock prevents concurrent cold starts from running the same migration chain simultaneously. Production does not run this automatic migration path.
+- Vercel Preview now uses a dedicated `edu_one_preview` database, separate from Production's `neondb` database. Preview-only `DATABASE_URL`, `POSTGRES_URL`, unpooled/Prisma URLs and database-name variables point to `edu_one_preview`; Production and Development remain on `neondb`. Preview Alembic migrations run during FastAPI lifespan only when `VERCEL_ENV=preview` and `EDUONE_AUTO_MIGRATE_PREVIEW_DB=true`; a PostgreSQL advisory lock prevents concurrent cold starts from running the same migration chain simultaneously. Production does not run this automatic migration path.
 - First College Administrator invitations no longer fail when SMTP is unavailable. The API keeps the hashed, single-use 48-hour invitation and returns the raw setup URL once to the authenticated Platform Owner. The Platform Office provides a copy action and a prefilled Gmail compose link. SMTP delivery remains preferred when configured.
 - The manual Gmail link is a bearer credential: send it only to the intended administrator. It is not persisted in plaintext and cannot be retrieved after leaving the dashboard.
 
 ## 9. Remaining roadmap
 
 ### P0 — Finish the onboarding path
-- Configure and verify an outbound email provider for the API. Production currently has no `EDUONE_SMTP_*` variables; do not treat an invitation as sent until the provider confirms delivery.
+- Optionally configure an outbound email provider for production. Until then, use the authenticated Platform Office's one-time Gmail handoff; never report SMTP delivery unless confirmed.
 - Add invitation status visibility (pending, accepted, expired), revoke/resend controls and delivery-failure audit events.
-- Run CI to completion for the current branch head and verify both preview deployments.
-- Exercise the ABC first-admin flow end-to-end without changing or reseeding the institution.
+- Verify the latest Preview deployments after the isolated database environment change.
+- Exercise the ABC first-admin flow end-to-end without changing production institution records.
 - Exercise the existing pending student request in the institution admin queue; preserve its current status and applicant details.
 
 ### P1 — Identity lifecycle and navigation
