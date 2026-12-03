@@ -65,7 +65,7 @@ Remove the bootstrap password from shell history and environment after use. Neve
 In a second terminal:
 
 ```bash
-npm --prefix apps/web install
+npm --prefix apps/web ci
 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev:web
 ```
 

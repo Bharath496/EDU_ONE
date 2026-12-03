@@ -64,7 +64,7 @@ $env:NEXT_PUBLIC_INSTITUTIONAL_API_ENABLED = "true"
 $env:NEXT_OUTPUT_MODE = "server"
 
 Write-Host "Installing frontend dependencies..."
-npm --prefix apps/web install --no-audit --no-fund
+npm --prefix apps/web ci --no-audit --no-fund
 if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
 
 Write-Host "Starting PostgreSQL, applying migrations and starting API..."
