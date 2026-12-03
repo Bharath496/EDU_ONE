@@ -169,6 +169,7 @@ The architecture review uses the following external design references as checks,
 ## 8.1. Preview database and invitation delivery repairs
 
 - Vercel Preview now uses a dedicated `edu_one_preview` database, separate from Production's `neondb` database. Preview-only `DATABASE_URL`, `POSTGRES_URL`, unpooled/Prisma URLs and database-name variables point to `edu_one_preview`; Production and Development remain on `neondb`. Preview Alembic migrations run during FastAPI lifespan only when `VERCEL_ENV=preview` and `EDUONE_AUTO_MIGRATE_PREVIEW_DB=true`; a PostgreSQL advisory lock prevents concurrent cold starts from running the same migration chain simultaneously. Production does not run this automatic migration path.
+- API CORS and trusted-origin allowlists are split by environment: Production accepts the production frontend origin, Preview accepts the branch preview frontend origin, and local Development accepts localhost. `EDUONE_PUBLIC_URL` is also environment-specific so preview invitation links stay inside Preview.
 - First College Administrator invitations no longer fail when SMTP is unavailable. The API keeps the hashed, single-use 48-hour invitation and returns the raw setup URL once to the authenticated Platform Owner. The Platform Office provides a copy action and a prefilled Gmail compose link. SMTP delivery remains preferred when configured.
 - The manual Gmail link is a bearer credential: send it only to the intended administrator. It is not persisted in plaintext and cannot be retrieved after leaving the dashboard.
 
