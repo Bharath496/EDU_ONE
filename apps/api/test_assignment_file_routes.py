@@ -139,3 +139,45 @@ def test_only_enrolled_students_can_upload_assignment_files(assignment_file_clie
         files={"file": ("report.pdf", b"%PDF-1.7\nprivate", "application/pdf")},
     )
     assert response.status_code == 403
+
+
+
+def test_student_can_delete_an_unused_upload_and_free_storage(assignment_file_client) -> None:
+    client, ids, headers, tmp_path = assignment_file_client
+    upload = client.post(
+        f"/v1/assignments/{ids['assignment']}/files",
+        headers=headers(ids["student"], "Student"),
+        files={"file": ("temporary.pdf", b"%PDF-1.7\\nremove me", "application/pdf")},
+    )
+    assert upload.status_code == 201
+    file_id = upload.json()["id"]
+    stored_files = list((tmp_path / "private").rglob("*.pdf"))
+    assert len(stored_files) == 1
+    deleted = client.delete(
+        f"/v1/assignments/{ids['assignment']}/files/{file_id}",
+        headers=headers(ids["student"], "Student"),
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert not stored_files[0].exists()
+
+
+def test_student_cannot_delete_a_file_attached_to_submission(assignment_file_client) -> None:
+    client, ids, headers, _tmp_path = assignment_file_client
+    upload = client.post(
+        f"/v1/assignments/{ids['assignment']}/files",
+        headers=headers(ids["student"], "Student"),
+        files={"file": ("submitted.pdf", b"%PDF-1.7\\nkeep me", "application/pdf")},
+    )
+    file_id = upload.json()["id"]
+    submitted = client.post(
+        f"/v1/assignments/{ids['assignment']}/submissions",
+        headers=headers(ids["student"], "Student"),
+        json={"file_id": file_id},
+    )
+    assert submitted.status_code == 201
+    deleted = client.delete(
+        f"/v1/assignments/{ids['assignment']}/files/{file_id}",
+        headers=headers(ids["student"], "Student"),
+    )
+    assert deleted.status_code == 409
