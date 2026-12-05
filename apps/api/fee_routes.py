@@ -313,7 +313,7 @@ def reject_payment(
     payment = db.scalar(select(FeePayment).where(
         FeePayment.id == payment_id,
         FeePayment.institution_id == principal.institution.id,
-    ))
+    ).with_for_update())
     if payment is None:
         raise HTTPException(status_code=404, detail="Payment request not found")
     if payment.status != "pending":
