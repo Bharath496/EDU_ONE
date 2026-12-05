@@ -121,7 +121,7 @@ def test_assignment_file_download_is_limited_to_owner_parent_and_assigned_facult
 
 
 def test_assignment_upload_rejects_unsupported_or_mismatched_file_content(assignment_file_client) -> None:
-    client, ids, headers, _tmp_path = assignment_file_client
+    client, ids, headers, _tmp_path, _engine = assignment_file_client
     url = f"/v1/assignments/{ids['assignment']}/files"
     unsupported = client.post(url, headers=headers(ids["student"], "Student"), files={"file": ("payload.exe", b"MZ", "application/octet-stream")})
     assert unsupported.status_code == 422
@@ -143,7 +143,7 @@ def test_only_enrolled_students_can_upload_assignment_files(assignment_file_clie
 
 
 def test_student_can_delete_an_unused_upload_and_free_storage(assignment_file_client) -> None:
-    client, ids, headers, tmp_path = assignment_file_client
+    client, ids, headers, tmp_path, _engine = assignment_file_client
     upload = client.post(
         f"/v1/assignments/{ids['assignment']}/files",
         headers=headers(ids["student"], "Student"),
