@@ -132,7 +132,7 @@ def test_assignment_upload_rejects_unsupported_or_mismatched_file_content(assign
 
 
 def test_only_enrolled_students_can_upload_assignment_files(assignment_file_client) -> None:
-    client, ids, headers, _tmp_path = assignment_file_client
+    client, ids, headers, _tmp_path, _engine = assignment_file_client
     response = client.post(
         f"/v1/assignments/{ids['assignment']}/files",
         headers=headers(ids["faculty"], "Faculty"),
@@ -163,7 +163,7 @@ def test_student_can_delete_an_unused_upload_and_free_storage(assignment_file_cl
 
 
 def test_student_cannot_delete_a_file_attached_to_submission(assignment_file_client) -> None:
-    client, ids, headers, _tmp_path = assignment_file_client
+    client, ids, headers, _tmp_path, _engine = assignment_file_client
     upload = client.post(
         f"/v1/assignments/{ids['assignment']}/files",
         headers=headers(ids["student"], "Student"),
