@@ -325,6 +325,44 @@ def test_college_admin_can_approve_registration_and_account_can_login(auth_clien
     assert profile.json()["registration_number"] == "STU003"
 
 
+def test_rejected_registration_cannot_later_be_approved(auth_client) -> None:
+    client, _ = auth_client
+    registered = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Rejected Applicant",
+        "email": "rejected@example.edu",
+        "password": "Rejected-password-strong1!",
+        "requested_role": "Staff",
+    })
+    assert registered.status_code == 201
+    admin = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "admin@example.edu",
+        "password": "Admin-password-strong1!",
+    }).json()
+    headers = {"Authorization": "Bearer " + admin["access_token"]}
+    request_id = client.get("/v1/auth/registrations", headers=headers).json()["items"][0]["id"]
+    rejected = client.post(
+        f"/v1/auth/registrations/{request_id}/decision",
+        headers=headers,
+        json={"decision": "rejected"},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    later_approval = client.post(
+        f"/v1/auth/registrations/{request_id}/decision",
+        headers=headers,
+        json={"decision": "approved"},
+    )
+    assert later_approval.status_code == 409
+    applicant_login = client.post("/v1/auth/login", json={
+        "institution_code": "AUTH01",
+        "email": "rejected@example.edu",
+        "password": "Rejected-password-strong1!",
+    })
+    assert applicant_login.status_code == 401
+
+
 def test_non_admin_cannot_review_registrations(auth_client) -> None:
     client, _ = auth_client
     student_login = client.post("/v1/auth/login", json={
