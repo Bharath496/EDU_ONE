@@ -1,8 +1,8 @@
 # EDU_ONE / Know Envi — Project Status
 
-Status reviewed: 3 December 2026  
+Status reviewed: 5 December 2026  
 Working branch: `know-envi-rebuild`  
-Latest full Project CI checkpoint: `968c8d2c8e5a18655fc48a14837fd76d209bddc3`. The frontend lint, TypeScript check, production build and local Next.js server/signup smoke test passed; the API suite passed **147 tests**, all 20 Alembic migrations validated, Docker Compose configuration and API image build passed, the PostgreSQL/API readiness integration stack passed, and Windows PowerShell syntax checks passed. The dependency-lock refresh workflow at `bf016ba0fe9e756fee5a9639f0a8228f6a8d97ad` also passed clean root and frontend `npm ci` installs plus frontend lint, typecheck and production build. The CI workflows are being switched to enforce those lockfiles; the resulting full CI run is the final verification gate.  
+Latest full Project CI checkpoint: `8214ce47af5395957364a4c4d58afb1375ce7bd9`. Frontend lint, TypeScript, production build and local Next.js server/signup smoke test passed; the API suite passed **157 tests**, all 20 Alembic migrations validated, Docker Compose configuration and API image build passed, the PostgreSQL/API readiness integration stack passed, and Windows PowerShell syntax checks passed. Dependency Security Audit also passed (npm audit and pip-audit).  
 `main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
 Repository: `Bharath496/EDU_ONE`
 
@@ -38,6 +38,10 @@ The hosted GitHub Pages site remains a static portfolio/demo frontend. It does n
 - Fee invoices and pending payment requests. Only authorized finance staff can verify/reject a request; a client-provided reference is not proof of payment.
 - Library catalogue and circulation, announcements/read receipts, support tickets/messages, timetable/calendar, placement opportunity/application endpoints and student/staff leave requests with HR/leadership review, HOD department-scoped review, Class Advisor class-scoped review and verified-parent submission.
 - Audit events for key mutations plus a College Admin-only, institution-scoped audit reader.
+- PostgreSQL transaction-scoped advisory locks serialize institutional and Platform Owner login-attempt reservations across account and IP keys; the account key is independent of client IP.
+- Registration approval/rejection locks the pending request row before provisioning, preventing concurrent decisions from leaving a usable account after rejection. Public signup uses neutral responses for existing email addresses and already-assigned student registration numbers.
+- Assignment uploads are capped at 12 MiB at the ASGI boundary before multipart parsing (including chunked requests), 10 MiB per file and 100 MiB cumulative per student. Students may delete their own unused uploads; submitted files are protected from deletion.
+- The npm lockfile refresh workflow runs dependency installation and builds without write credentials, then commits the generated lockfile from a separate clean job with write permission.
 - Missingness-aware student early-support analytics using locked attendance and published marks, with department/class scoping and a human-review disclaimer.
 - Liveness and database-readiness endpoints.
 - Dockerfile, PostgreSQL Compose stack, migration service and one-time first-admin bootstrap script.
@@ -100,6 +104,7 @@ Required production configuration includes database/JWT secrets, exact trusted/C
 ## Remaining work before a production pilot
 
 - College Admin invitation delivery supports configured SMTP and a manual one-time Gmail handoff fallback. Production SMTP is not configured. Email verification for public institutional signups, owner/admin password reset, recovery, MFA, and production-ready abuse controls remain incomplete.
+- Independent full tenant-isolation/security review and authorization tests for every route/resource combination. The latest Codex code-review findings were fixed and resolved, but the separate Codex security review could not run because this repository has no Codex environment configured.
 - Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
 - Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
 - Same-site frontend/API deployment configuration for refresh-cookie reliability and production verification of the separate platform refresh-cookie path.
