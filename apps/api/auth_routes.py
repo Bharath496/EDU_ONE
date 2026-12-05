@@ -535,7 +535,8 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
             StudentProfile.registration_number == payload.registration_number.strip(),
         ))
         if duplicate_registration:
-            raise HTTPException(status_code=409, detail="That student registration number is already in use")
+            # Keep student-number existence private from unauthenticated applicants.
+            return neutral_response
     elif role == "HOD":
         pass
     elif role == "Class Advisor":
@@ -630,10 +631,12 @@ def decide_registration(
     db: Annotated[Session, Depends(get_db)],
 ) -> dict:
     _require_registration_admin(principal)
+    # Serialize concurrent approve/reject decisions. The second request sees
+    # the committed status and cannot provision an account after rejection.
     row = db.scalar(select(RegistrationRequest).where(
         RegistrationRequest.id == registration_id,
         RegistrationRequest.institution_id == principal.institution.id,
-    ))
+    ).with_for_update())
     if row is None:
         raise HTTPException(status_code=404, detail="Registration request not found")
     if row.status != "pending":
