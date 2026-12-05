@@ -446,3 +446,28 @@ def test_sign_in_is_rate_limited_after_repeated_failures(auth_client) -> None:
     assert limited.status_code == 429
     assert limited.headers["retry-after"] == "900"
     assert "Too many sign-in attempts" in limited.json()["detail"]
+
+
+
+def test_sign_in_account_limit_is_shared_across_client_ips(auth_client) -> None:
+    client, _ = auth_client
+    payload = {
+        "institution_code": "AUTH01",
+        "email": "distributed-guess@example.edu",
+        "password": "wrong-password",
+    }
+    for _ in range(5):
+        assert client.post("/v1/auth/login", json=payload).status_code == 401
+
+    with TestClient(
+        app,
+        base_url="https://testserver",
+        headers={"Origin": "https://testserver"},
+        client=("203.0.113.8", 1234),
+    ) as second_ip:
+        for _ in range(5):
+            assert second_ip.post("/v1/auth/login", json=payload).status_code == 401
+        limited = second_ip.post("/v1/auth/login", json=payload)
+
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "900"
