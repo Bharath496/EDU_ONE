@@ -15,8 +15,10 @@ jobs:
     if: github.ref == 'refs/heads/know-envi-rebuild'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout without persisting write credentials
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Use the same Node major as Vercel
         uses: actions/setup-node@v7
@@ -29,12 +31,14 @@ jobs:
 
       - name: Verify clean deterministic installs
         run: |
-          npm --prefix apps/web ci --no-audit --no-fund
+          npm --prefix apps/web ci --ignore-scripts --no-audit --no-fund
           npm run lint:web
           npm run typecheck:web
           npm run build:web
 
-      - name: Commit refreshed lockfiles
+      - name: Commit refreshed lockfile (credential exposed only after npm has finished)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -44,4 +48,5 @@ jobs:
             exit 0
           fi
           git commit -m "build: refresh npm lockfiles"
-          git push origin HEAD:know-envi-rebuild
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin HEAD:know-envi-rebuild
