@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from database import get_engine
 from models import AcademicClass, AcademicProgramme, Department, Institution
+from request_limits import UploadBodyLimitMiddleware
 
 from auth_routes import router as institutional_auth_router
 from platform_routes import router as platform_router
@@ -164,6 +165,10 @@ app = FastAPI(
         "routes are disabled unless explicitly enabled for isolated local demonstrations."
     ),
 )
+
+# Bound assignment upload bodies before Starlette parses multipart data. The
+# middleware also counts chunked bodies, not just Content-Length headers.
+app.add_middleware(UploadBodyLimitMiddleware, max_bytes=12 * 1024 * 1024)
 
 
 # Legacy unversioned endpoints are fictional, in-memory demo routes. Keep them
