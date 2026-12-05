@@ -496,11 +496,12 @@ async def upload_assignment_file(
 ) -> dict:
     if "Student" not in principal.roles:
         raise HTTPException(status_code=403, detail="Only students can upload assignment files")
+    # Serialize this student's uploads so concurrent requests cannot exceed quota.
     profile = db.scalar(select(StudentProfile).where(
         StudentProfile.institution_id == principal.institution.id,
         StudentProfile.user_id == principal.user.id,
         StudentProfile.is_active.is_(True),
-    ))
+    ).with_for_update())
     if profile is None:
         raise HTTPException(status_code=404, detail="Student profile not found")
     assignment = db.scalar(select(Assignment).where(
@@ -523,6 +524,17 @@ async def upload_assignment_file(
         filename, extension, content_type, digest = validate_assignment_file(file.filename or "", data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # Enforce a cumulative 100 MiB per-student quota, not merely a per-file cap.
+    used_bytes = db.scalar(
+        select(func.coalesce(func.sum(AssignmentFile.size_bytes), 0)).where(
+            AssignmentFile.institution_id == principal.institution.id,
+            AssignmentFile.student_profile_id == profile.id,
+        )
+    ) or 0
+    if used_bytes + len(data) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Your assignment upload storage quota is full. Delete an unused upload or contact your institution.")
+
     storage_key = store_private_file(principal.institution.id, extension, data)
     file_row = AssignmentFile(
         institution_id=principal.institution.id, assignment_id=assignment.id,
@@ -583,6 +595,54 @@ def download_assignment_file(
         path, media_type=file_row.content_type, filename=file_row.original_filename,
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
     )
+
+
+@assignment_router.delete("/{assignment_id}/files/{file_id}")
+def delete_unused_assignment_file(
+    assignment_id: str,
+    file_id: str,
+    principal: Annotated[AuthPrincipal, Depends(get_current_principal)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict:
+    """Let a student remove their own upload until it is attached to a submission."""
+    if "Student" not in principal.roles:
+        raise HTTPException(status_code=403, detail="Only students can delete their own assignment uploads")
+    profile = db.scalar(select(StudentProfile).where(
+        StudentProfile.institution_id == principal.institution.id,
+        StudentProfile.user_id == principal.user.id,
+        StudentProfile.is_active.is_(True),
+    ))
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+    file_row = db.scalar(select(AssignmentFile).where(
+        AssignmentFile.id == file_id,
+        AssignmentFile.assignment_id == assignment_id,
+        AssignmentFile.institution_id == principal.institution.id,
+    ))
+    if file_row is None:
+        raise HTTPException(status_code=404, detail="Assignment file not found")
+    if file_row.student_profile_id != profile.id or file_row.uploaded_by != principal.user.id:
+        raise HTTPException(status_code=403, detail="You can only delete your own assignment uploads")
+    attached = db.scalar(select(AssignmentSubmission.id).where(
+        AssignmentSubmission.institution_id == principal.institution.id,
+        AssignmentSubmission.assignment_id == assignment_id,
+        AssignmentSubmission.file_id == file_row.id,
+    ).limit(1))
+    if attached:
+        raise HTTPException(status_code=409, detail="This file is already attached to a submission and cannot be deleted")
+    storage_key = file_row.storage_key
+    db.delete(file_row)
+    db.add(AuditEvent(
+        institution_id=principal.institution.id,
+        actor_user_id=principal.user.id,
+        action="assignment.file.deleted",
+        resource_type="assignment_file",
+        resource_id=file_row.id,
+        details={"assignment_id": assignment_id, "size_bytes": file_row.size_bytes},
+    ))
+    db.commit()
+    delete_private_file(storage_key)
+    return {"deleted": True}
 
 @assignment_router.post("/{assignment_id}/submissions", status_code=status.HTTP_201_CREATED)
 def submit_assignment(
