@@ -201,6 +201,35 @@ def test_public_registration_stays_pending_and_cannot_login(auth_client) -> None
     assert login.json()["detail"] == "Your registration is awaiting administrator approval"
 
 
+def test_registration_response_does_not_disclose_existing_email(auth_client) -> None:
+    client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    department_id = options["departments"][0]["id"]
+    existing = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Existing Account",
+        "email": "student@example.edu",
+        "password": "Another-password-strong1!",
+        "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU-EXISTING",
+        "semester": 1,
+    })
+    unknown = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Unknown Applicant",
+        "email": "not-yet-registered@example.edu",
+        "password": "Another-password-strong1!",
+        "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU-UNKNOWN",
+        "semester": 1,
+    })
+    assert existing.status_code == unknown.status_code == 201
+    assert existing.json() == unknown.json()
+    assert "student@example.edu" not in existing.text
+
+
 def test_registration_rejects_password_missing_required_character_classes(auth_client) -> None:
     client, _ = auth_client
     response = client.post("/v1/auth/register", json={
