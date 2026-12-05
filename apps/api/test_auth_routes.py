@@ -230,6 +230,34 @@ def test_registration_response_does_not_disclose_existing_email(auth_client) -> 
     assert "student@example.edu" not in existing.text
 
 
+def test_registration_response_does_not_disclose_student_number_existence(auth_client) -> None:
+    client, _ = auth_client
+    options = client.get("/v1/auth/registration-options", params={"institution_code": "AUTH01"}).json()
+    department_id = options["departments"][0]["id"]
+    used_number = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Applicant With Used Number",
+        "email": "used-number@example.edu",
+        "password": "Another-password-strong1!",
+        "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU001",
+        "semester": 1,
+    })
+    unused_number = client.post("/v1/auth/register", json={
+        "institution_code": "AUTH01",
+        "full_name": "Applicant With New Number",
+        "email": "new-number@example.edu",
+        "password": "Another-password-strong1!",
+        "requested_role": "Student",
+        "department_id": department_id,
+        "registration_number": "STU-NEW",
+        "semester": 1,
+    })
+    assert used_number.status_code == unused_number.status_code == 201
+    assert used_number.json() == unused_number.json()
+
+
 def test_registration_rejects_password_missing_required_character_classes(auth_client) -> None:
     client, _ = auth_client
     response = client.post("/v1/auth/register", json={
