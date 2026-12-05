@@ -1,15 +1,25 @@
 'use client'
 
 import { ReactNode, useEffect } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { useAuthStore } from '@/lib/auth-store'
 import { PwaRegister } from '@/components/PwaRegister'
 
 export function Providers({ children }: { children: ReactNode }) {
   const hydrate = useAuthStore((state) => state.hydrate)
+  const { token, isAuthenticated, isLoading } = useAuthStore()
+  const pathname = usePathname()
+  const router = useRouter()
 
   useEffect(() => {
-    hydrate()
+    void hydrate()
   }, [hydrate])
+
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || !token) return
+    const isDemoRoute = pathname === '/dashboard' || pathname.startsWith('/modules/') || pathname.startsWith('/admin/')
+    if (token !== 'demo-session' && isDemoRoute) router.replace('/institutional')
+  }, [isAuthenticated, isLoading, pathname, router, token])
 
   return <><PwaRegister />{children}</>
 }

@@ -1,11 +1,12 @@
 /** @type {import('next').NextConfig} */
-const isGithubPages = process.env.GITHUB_ACTIONS === 'true'
+const outputMode = process.env.NEXT_OUTPUT_MODE
+const isGithubPages = outputMode === 'export' || (outputMode !== 'server' && process.env.GITHUB_ACTIONS === 'true')
 const repositoryName = 'EDU_ONE'
 const basePath = isGithubPages ? `/${repositoryName}` : ''
 
 const nextConfig = {
   reactStrictMode: true,
-  output: 'export',
+  output: isGithubPages ? 'export' : undefined,
   trailingSlash: true,
   basePath,
   assetPrefix: basePath || undefined,

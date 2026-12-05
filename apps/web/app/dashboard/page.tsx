@@ -28,7 +28,7 @@ import { useEduStore } from '@/lib/edu-store'
 import { usePlatformStore } from '@/lib/platform-store'
 
 export default function DashboardPage() {
-  const { user, isAuthenticated, isLoading } = useAuthStore()
+  const { user, token, isAuthenticated, isLoading } = useAuthStore()
   const router = useRouter()
 
   const students = useEduStore((state) => state.students)
@@ -54,6 +54,11 @@ export default function DashboardPage() {
 
   if (!isAuthenticated || !user) {
     router.push('/')
+    return null
+  }
+
+  if (token && token !== 'demo-session') {
+    router.replace('/institutional')
     return null
   }
 
@@ -98,9 +103,11 @@ export default function DashboardPage() {
     )
   }
 
-  const matchedStudent =
-    students.find((item) => item.name.toLowerCase() === user.name.toLowerCase()) ??
-    students[0]
+  // Demo student/parent records are linked by immutable fixture ID, never by
+  // display name or a fallback to an unrelated student's first record.
+  const matchedStudent = user.studentId
+    ? students.find((item) => item.id === user.studentId)
+    : undefined
 
   if (user.role === 'Student' || user.role === 'Parent') {
     const ownFees = matchedStudent ? fees.filter((item) => item.studentId === matchedStudent.id) : []

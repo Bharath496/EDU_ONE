@@ -10,8 +10,5 @@
     "typecheck:web": "npm --prefix apps/web run typecheck",
     "lint:web": "npm --prefix apps/web run lint",
     "test:api": "python -m pytest apps/api/test_main.py -q"
-  },
-  "devDependencies": {
-    "typescript": "^5.5.4"
   }
 }

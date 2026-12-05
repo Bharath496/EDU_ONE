@@ -127,6 +127,55 @@ const DEFAULT_ROLE_NAV: Record<string, string[]> = {
   ],
 }
 
+
+
+// Navigation for database-backed institutional users. These destinations use
+// the authenticated /v1 API; the /modules/* pages remain portfolio-demo pages.
+const INSTITUTIONAL_NAV_ITEMS: NavItem[] = [
+  { label: 'Overview', href: '/institutional', icon: LayoutDashboard, description: 'Institution workspace and current priorities' },
+  { label: 'Academic operations', href: '/institutional/academics', icon: BookMarked, description: 'Courses, exams, assignments and results' },
+  { label: 'Academic structure', href: '/institutional/structure', icon: Building2, description: 'Departments, programmes and classes' },
+  { label: 'User management', href: '/institutional/users', icon: Users, description: 'Institution accounts and scoped role assignments' },
+  { label: 'Registration approvals', href: '/institutional/registrations', icon: Shield, description: 'Review student, parent and staff access requests' },
+  { label: 'Attendance', href: '/institutional/attendance', icon: CalendarCheck, description: 'Course attendance sessions and registers' },
+  { label: 'Timetable & calendar', href: '/institutional/timetable', icon: CalendarCheck, description: 'Institution calendar and personal timetable' },
+  { label: 'Grading policy', href: '/institutional/grading', icon: Award, description: 'Official grade bands and GPA policy' },
+  { label: 'Hall tickets', href: '/institutional/hall-tickets', icon: ClipboardList, description: 'Exam eligibility, hall tickets and seating' },
+  { label: 'Finance', href: '/institutional/finance', icon: IndianRupee, description: 'Invoices and payment verification' },
+  { label: 'Library', href: '/institutional/library', icon: Library, description: 'Catalogue, loans and circulation' },
+  { label: 'Placements', href: '/institutional/placements', icon: GraduationCap, description: 'Opportunities and student applications' },
+  { label: 'HR & staff', href: '/institutional/hr', icon: UserCheck, description: 'Staff profiles and HR operations' },
+  { label: 'Leave requests', href: '/institutional/leaves', icon: FileText, description: 'Submit and review leave requests' },
+  { label: 'Announcements', href: '/institutional/announcements', icon: Megaphone, description: 'Institution notices and read receipts' },
+  { label: 'Support', href: '/institutional/support', icon: CircleHelp, description: 'Student and institution support tickets' },
+  { label: 'Audit history', href: '/institutional/audit', icon: FileText, description: 'Institution-scoped administrative audit trail' },
+  { label: 'Student analytics', href: '/institutional/analytics', icon: BarChart3, description: 'Explainable academic support signals' },
+]
+
+const INSTITUTIONAL_ROLE_HREFS: Record<string, string[]> = {
+  'College Admin': INSTITUTIONAL_NAV_ITEMS.map(item => item.href),
+  Principal: ['/institutional', '/institutional/academics', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements', '/institutional/support', '/institutional/timetable', '/institutional/hall-tickets'],
+  'Vice Principal': ['/institutional', '/institutional/academics', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements', '/institutional/support', '/institutional/timetable', '/institutional/hall-tickets'],
+  HOD: ['/institutional', '/institutional/academics', '/institutional/structure', '/institutional/attendance', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements', '/institutional/timetable'],
+  'Class Advisor': ['/institutional', '/institutional/academics', '/institutional/attendance', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements', '/institutional/timetable'],
+  Faculty: ['/institutional', '/institutional/academics', '/institutional/attendance', '/institutional/timetable', '/institutional/leaves', '/institutional/announcements'],
+  Student: ['/institutional', '/institutional/academics', '/institutional/timetable', '/institutional/hall-tickets', '/institutional/library', '/institutional/support', '/institutional/leaves', '/institutional/announcements'],
+  Parent: ['/institutional', '/institutional/academics', '/institutional/timetable', '/institutional/hall-tickets', '/institutional/support', '/institutional/leaves', '/institutional/announcements'],
+  'Exam Cell': ['/institutional', '/institutional/academics', '/institutional/hall-tickets', '/institutional/leaves', '/institutional/announcements'],
+  Accounts: ['/institutional', '/institutional/finance', '/institutional/leaves', '/institutional/announcements'],
+  Librarian: ['/institutional', '/institutional/library', '/institutional/leaves', '/institutional/announcements'],
+  'Placement Officer': ['/institutional', '/institutional/placements', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements'],
+  HR: ['/institutional', '/institutional/hr', '/institutional/leaves', '/institutional/announcements'],
+  Admissions: ['/institutional', '/institutional/analytics', '/institutional/leaves', '/institutional/announcements'],
+  'Support Staff': ['/institutional', '/institutional/support', '/institutional/leaves', '/institutional/announcements'],
+  Staff: ['/institutional', '/institutional/leaves', '/institutional/announcements'],
+}
+
+export function getInstitutionalNavigation(role: string): NavItem[] {
+  const allowed = new Set(INSTITUTIONAL_ROLE_HREFS[role] ?? ['/institutional'])
+  return INSTITUTIONAL_NAV_ITEMS.filter(item => allowed.has(item.href))
+}
+
 export function getWorkspaceNavigation(role: string, allowedHrefs?: string[]): NavItem[] {
   if (role === 'Super Admin') {
     return [...ADMIN_NAV, ...byHref(['/dashboard', '/modules/alerts', '/modules/reports', '/modules/help', '/modules/profile', '/modules/settings'])]
