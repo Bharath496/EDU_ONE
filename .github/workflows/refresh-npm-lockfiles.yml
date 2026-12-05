@@ -8,14 +8,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   refresh:
     if: github.ref == 'refs/heads/know-envi-rebuild'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout without persisting write credentials
+      - name: Checkout without write credentials
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -36,9 +38,33 @@ jobs:
           npm run typecheck:web
           npm run build:web
 
-      - name: Commit refreshed lockfile (credential exposed only after npm has finished)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload the generated lockfile
+        uses: actions/upload-artifact@v6
+        with:
+          name: frontend-lockfile
+          path: apps/web/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    needs: refresh
+    if: github.ref == 'refs/heads/know-envi-rebuild'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout in a clean, trusted job
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      - name: Download the generated lockfile
+        uses: actions/download-artifact@v6
+        with:
+          name: frontend-lockfile
+          path: apps/web
+
+      - name: Commit refreshed lockfile
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -48,5 +74,4 @@ jobs:
             exit 0
           fi
           git commit -m "build: refresh npm lockfiles"
-          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c http.extraheader="AUTHORIZATION: basic $AUTH_HEADER" push origin HEAD:know-envi-rebuild
+          git push origin HEAD:know-envi-rebuild
