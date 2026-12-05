@@ -425,7 +425,8 @@ def test_public_registration_is_rate_limited_per_client_without_storing_raw_ip(a
     assert first.status_code == 201
     for _ in range(19):
         duplicate = client.post("/v1/auth/register", json=payload)
-        assert duplicate.status_code == 409
+        assert duplicate.status_code == 201
+        assert duplicate.json() == first.json()
     limited = client.post("/v1/auth/register", json=payload)
     assert limited.status_code == 429
     assert limited.headers["retry-after"] == "3600"
