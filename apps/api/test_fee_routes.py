@@ -156,3 +156,30 @@ def test_principal_can_read_institution_fee_invoices(fee_client) -> None:
     response = client.get("/v1/fees/invoices", headers=headers(ids["principal"], "Principal"))
     assert response.status_code == 200
     assert response.json()["total"] == 1
+
+
+
+def test_rejected_payment_cannot_later_be_verified(fee_client) -> None:
+    client, ids, headers = fee_client
+    student_headers = headers(ids["student"], "Student")
+    accounts_headers = headers(ids["accounts"], "Accounts")
+    payment = client.post(
+        f"/v1/fees/invoices/{ids['invoice']}/payments",
+        headers=student_headers,
+        json={"amount": 12000, "method": "upi", "payment_reference": "REJECT-THEN-VERIFY"},
+    )
+    assert payment.status_code == 201
+
+    rejected = client.post(
+        f"/v1/fees/payments/{payment.json()['id']}/reject",
+        headers=accounts_headers,
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+
+    verified = client.post(
+        f"/v1/fees/payments/{payment.json()['id']}/verify",
+        headers=accounts_headers,
+    )
+    assert verified.status_code == 409
+    assert verified.json()["detail"] == "Only pending payments can be verified"
