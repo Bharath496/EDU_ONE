@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -185,6 +185,15 @@ def _consume_login_attempt(request: Request, payload: LoginPayload, db: Session)
     account_key = "login-account:" + payload.institution_code.strip().upper() + ":" + payload.email.strip().lower()
     account_hash = hmac.new(key, account_key.encode("utf-8"), hashlib.sha256).hexdigest()
     now = datetime.now(timezone.utc)
+    # PostgreSQL transaction-scoped advisory locks serialize reservations for
+    # both the account and source IP before either counter is checked.
+    if db.get_bind().dialect.name == "postgresql":
+        lock_ids = sorted({
+            int.from_bytes(bytes.fromhex(value[:16]), "big", signed=True)
+            for value in (ip_hash, account_hash)
+        })
+        for lock_id in lock_ids:
+            db.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
     db.execute(delete(AuthLoginAttempt).where(AuthLoginAttempt.created_at < now - timedelta(hours=24)))
     ip_attempts = db.scalar(select(func.count()).select_from(AuthLoginAttempt).where(
         AuthLoginAttempt.ip_hash == ip_hash,
@@ -475,8 +484,12 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
         raise HTTPException(status_code=400, detail="Unable to process registration for this institution")
 
     email = payload.email.strip().lower()
+    neutral_response = {
+        "message": "Registration submitted. Your account will be available after administrator approval.",
+        "status": "pending",
+    }
     if db.scalar(select(User.id).where(User.institution_id == institution.id, User.email == email)):
-        raise HTTPException(status_code=409, detail="An account with this email already exists")
+        return neutral_response
 
     department_id = payload.department_id
     class_row = None
@@ -549,7 +562,7 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
         RegistrationRequest.email == email,
     ))
     if existing and existing.status in {"pending", "approved"}:
-        raise HTTPException(status_code=409, detail="A registration request already exists for this email")
+        return neutral_response
 
     values = {
         "full_name": payload.full_name.strip(),
@@ -590,7 +603,7 @@ def register(payload: RegistrationPayload, request: Request, db: Annotated[Sessi
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(status_code=409, detail="A registration request already exists for this email") from exc
-    return {"message": "Registration submitted. Your account will be available after administrator approval.", "status": "pending"}
+    return neutral_response
 
 
 @router.get("/registrations")
