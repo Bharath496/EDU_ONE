@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from database import get_db
 from main import app
 from models import (
-    AcademicCourse, Assignment, Base, CourseEnrollment, Institution,
+    AcademicCourse, Assignment, AssignmentFile, Base, CourseEnrollment, Institution,
     ParentStudentLink, StaffAssignment, StudentProfile, User, UserRole,
 )
 from security import create_access_token
@@ -76,13 +76,13 @@ def assignment_file_client(monkeypatch: pytest.MonkeyPatch, tmp_path):
         def headers(user_id: str, role: str):
             token = create_access_token(user_id=user_id, institution_id=ids["college"], roles=[role])
             return {"Authorization": f"Bearer {token}"}
-        yield client, ids, headers, tmp_path
+        yield client, ids, headers, tmp_path, engine
     app.dependency_overrides.clear()
     engine.dispose()
 
 
 def test_student_uploads_private_pdf_and_submits_it(assignment_file_client) -> None:
-    client, ids, headers, tmp_path = assignment_file_client
+    client, ids, headers, tmp_path, engine = assignment_file_client
     payload = b"%PDF-1.7\nSample assignment file"
     upload = client.post(
         f"/v1/assignments/{ids['assignment']}/files",
@@ -106,7 +106,7 @@ def test_student_uploads_private_pdf_and_submits_it(assignment_file_client) -> N
 
 
 def test_assignment_file_download_is_limited_to_owner_parent_and_assigned_faculty(assignment_file_client) -> None:
-    client, ids, headers, _tmp_path = assignment_file_client
+    client, ids, headers, _tmp_path, _engine = assignment_file_client
     upload = client.post(
         f"/v1/assignments/{ids['assignment']}/files",
         headers=headers(ids["student"], "Student"),
@@ -181,3 +181,31 @@ def test_student_cannot_delete_a_file_attached_to_submission(assignment_file_cli
         headers=headers(ids["student"], "Student"),
     )
     assert deleted.status_code == 409
+
+
+def test_student_upload_quota_is_cumulative_across_existing_files(assignment_file_client) -> None:
+    client, ids, headers, tmp_path, engine = assignment_file_client
+    with Session(engine) as db:
+        db.add_all([
+            AssignmentFile(
+                institution_id=ids["college"],
+                assignment_id=ids["assignment"],
+                student_profile_id=ids["profile"],
+                uploaded_by=ids["student"],
+                original_filename=f"existing-{index}.pdf",
+                storage_key=f"quota/{index}.pdf",
+                content_type="application/pdf",
+                size_bytes=10 * 1024 * 1024,
+                sha256="a" * 64,
+            )
+            for index in range(10)
+        ])
+        db.commit()
+    response = client.post(
+        f"/v1/assignments/{ids['assignment']}/files",
+        headers=headers(ids["student"], "Student"),
+        files={"file": ("new.pdf", b"%PDF-", "application/pdf")},
+    )
+    assert response.status_code == 413
+    assert "quota is full" in response.json()["detail"]
+    assert list((tmp_path / "private").rglob("*.pdf")) == []
