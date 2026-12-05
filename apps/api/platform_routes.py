@@ -109,6 +109,15 @@ def _consume_login_attempt(request: Request, email: str, db: Session) -> None:
     ip_hash = _keyed_hash("ip:" + ip)
     account_hash = _keyed_hash("account:" + email.strip().lower())
     now = _now()
+    # Serialize account/IP reservations before counting so concurrent guesses
+    # cannot all pass against the same stale count.
+    if db.get_bind().dialect.name == "postgresql":
+        lock_ids = sorted({
+            int.from_bytes(bytes.fromhex(value[:16]), "big", signed=True)
+            for value in (ip_hash, account_hash)
+        })
+        for lock_id in lock_ids:
+            db.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
     db.execute(delete(PlatformLoginAttempt).where(PlatformLoginAttempt.created_at < now - timedelta(days=1)))
     ip_count = db.scalar(select(func.count()).select_from(PlatformLoginAttempt).where(
         PlatformLoginAttempt.ip_hash == ip_hash,
