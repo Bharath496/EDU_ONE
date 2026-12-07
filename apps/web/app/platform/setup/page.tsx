@@ -5,11 +5,10 @@ import Link from 'next/link'
 import { ArrowLeft, CheckCircle2, Crown, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { api } from '@/lib/api'
 
-const OWNER_EMAIL = 'k.bharath6474@gmail.com'
-
 export default function PlatformOwnerSetupPage() {
   const [setupToken, setSetupToken] = useState('')
   const [available, setAvailable] = useState<boolean | null>(null)
+  const [ownerEmail, setOwnerEmail] = useState('')
   const [checking, setChecking] = useState(true)
   const [fullName, setFullName] = useState('Bharath')
   const [password, setPassword] = useState('')
@@ -29,7 +28,10 @@ export default function PlatformOwnerSetupPage() {
 
     api.getPlatformBootstrapStatus()
       .then((status) => {
-        if (active) setAvailable(status.available)
+        if (active) {
+          setAvailable(status.available)
+          setOwnerEmail(status.owner_email)
+        }
       })
       .catch(() => {
         if (active) setError('Unable to check owner setup status. Please refresh and try again.')
@@ -57,7 +59,7 @@ export default function PlatformOwnerSetupPage() {
     try {
       await api.bootstrapPlatformOwner({
         setup_token: setupToken,
-        email: OWNER_EMAIL,
+        email: ownerEmail,
         full_name: fullName.trim(),
         password,
       })
@@ -108,7 +110,7 @@ export default function PlatformOwnerSetupPage() {
 
             <label className="block">
               <span className="mb-2 block text-sm font-medium text-slate-700">Owner email</span>
-              <div className="relative"><Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" /><input type="email" value={OWNER_EMAIL} readOnly className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-600" /></div>
+              <div className="relative"><Mail className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" /><input type="email" value={ownerEmail} readOnly className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-600" /></div>
               <span className="mt-1 block text-xs text-slate-400">This setup link is restricted to this owner email.</span>
             </label>
 
