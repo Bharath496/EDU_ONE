@@ -72,6 +72,17 @@ def _application_payload() -> dict:
     }
 
 
+
+def test_platform_bootstrap_status_uses_configured_owner_email(platform_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _, _ = platform_client
+    monkeypatch.setenv("PLATFORM_OWNER_EMAIL", "authorizer@example.edu")
+    response = client.get("/v1/platform/bootstrap/status")
+    assert response.status_code == 200
+    assert response.json()["owner_email"] == "authorizer@example.edu"
+    assert response.json()["owner_exists"] is True
+    assert response.json()["available"] is False
+
+
 def test_platform_owner_login_and_auth_boundary(platform_client) -> None:
     client, _, _ = platform_client
     login = client.post("/v1/platform/auth/login", json={

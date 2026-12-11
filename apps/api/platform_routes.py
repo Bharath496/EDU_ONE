@@ -266,10 +266,12 @@ class AcceptInvitationPayload(BaseModel):
 def platform_bootstrap_status(db: Annotated[Session, Depends(get_db)]) -> dict:
     """Expose only whether the one-time first-owner setup can still be used."""
     setup_token = os.getenv("PLATFORM_OWNER_SETUP_TOKEN", "")
+    expected_email = os.getenv("PLATFORM_OWNER_EMAIL", "k.bharath6474@gmail.com").strip().lower()
     owner_count = db.scalar(select(func.count()).select_from(PlatformOwner)) or 0
     return {
         "available": owner_count == 0 and len(setup_token) >= 32,
         "owner_exists": owner_count > 0,
+        "owner_email": expected_email,
     }
 
 
