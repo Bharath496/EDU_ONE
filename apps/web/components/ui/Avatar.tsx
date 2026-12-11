@@ -124,8 +124,8 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
       <div ref={ref} className={cn('flex items-center', className)} {...props}>
         <div className="flex -space-x-1" style={{ marginLeft: 0 }}>
           {visible.map((child, index) =>
-            React.isValidElement(child) ? (
-              React.cloneElement(child as React.ReactElement<any>, {
+            React.isValidElement<AvatarProps>(child) ? (
+              React.cloneElement(child, {
                 key: child.key || index,
                 size,
                 className: cn(
