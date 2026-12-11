@@ -2,12 +2,14 @@
 
 Status reviewed: 11 December 2026  
 Active branch: `main` ([current branch](https://github.com/Bharath496/EDU_ONE/tree/main))  
-Application code commit with completed full Project CI: `209e1418deedb29451c2a6fbeb4f63408b3b52d5` ([CI run 48746784515](https://github.com/Bharath496/EDU_ONE/actions/runs/48746784515)); web, API and Windows script jobs all passed. The later GitHub Pages action update to `actions/configure-pages@v6` passed both Project CI and Dependency Security Audit on PR #4.  
+Current `main` Project CI: [run 48747115047](https://github.com/Bharath496/EDU_ONE/actions/runs/48747115047) passed on commit `91ccee30cde9e76c99c23d7e413567535f8cdd21`; web, API and Windows script jobs all passed. The `actions/configure-pages@v6` update also passed Project CI and Dependency Security Audit on PR #4.  
 The Platform Owner foundation, institution onboarding, signup contrast fix, configured Platform Owner email fix, GitHub Actions upgrades, Python API dependency updates and Next.js 16 / React 19 compatibility fixes are merged into `main`.  
-The latest reviewed Vercel production frontend build for `main` is `READY`; the matching API production build was still running at the time of this review. GitHub Pages remains an optional static demo only; it does not host the institutional API or PostgreSQL database.  
+The latest reviewed Vercel production frontend and API deployments for `main` are both `READY` on commit `91ccee30cde9e76c99c23d7e413567535f8cdd21`. GitHub Pages remains an optional static demo only; it does not host the institutional API or PostgreSQL database.  
 Repository: `Bharath496/EDU_ONE`
 
-This page is the current status snapshot. Dated sections below are historical implementation notes; when an older note conflicts with this snapshot, this section and the current `main` branch are authoritative. A green build does not replace institution-specific production security, data-protection and operational sign-off.This document supersedes the original audit's snapshot when describing work added after its base commit. The original audit remains useful as a record of the risks found in the prototype.
+This page is the current status snapshot. Dated sections below are historical implementation notes; when an older note conflicts with this snapshot, this section and the current `main` branch are authoritative. A green build does not replace institution-specific production security, data-protection and operational sign-off.
+
+This document supersedes the original audit's snapshot when describing work added after its base commit. The original audit remains useful as a record of the risks found in the prototype.
 
 ## Current architecture
 
