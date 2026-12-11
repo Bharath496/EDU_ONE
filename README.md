@@ -4,6 +4,8 @@ EDU_ONE is a **multi-institution college workspace** for academic administration
 
 The repository contains a Next.js/TypeScript frontend and a FastAPI/PostgreSQL institutional backend, with Alembic-managed schema migrations. It also retains an isolated browser-local experience for development and visual testing; that local experience is not the source of truth and must never be used for real institutional records.
 
+**Repository ownership:** `EDU_ONE` is the active institutional-platform repository. The original standalone [Know_Envi_](https://github.com/Bharath496/Know_Envi_) Streamlit analytics prototype is preserved separately; it is not a second copy of this application and changes are not automatically synchronized between the repositories.
+
 > A successful build or API response does not by itself make a college system production-ready. Real institutional use also requires verified identity/recovery, tenant-isolation review, secure file storage, backups and restore drills, monitoring, privacy controls, support operations and finance-provider integration.
 
 ## API and demo safety modes
@@ -207,7 +209,7 @@ Financial reporting is role-restricted.
 
 ## Platform Owner and institution authorization
 
-The `know-envi-rebuild` working branch (tracked in [PR #1](https://github.com/Bharath496/EDU_ONE/pull/1)) includes a separate Platform Owner identity and database-backed institution onboarding. It is intentionally distinct from College Admin and does not inherit access to private institutional student, staff, academic or financial records.
+The Platform Owner and database-backed institution-onboarding foundation is merged into `main`. Platform Owner is a separate identity and session type, distinct from College Admin, and does not inherit access to private institutional student, staff, academic or financial records.
 
 - separate platform-owner sign-in and refresh sessions
 - public institution applications and owner review decisions
@@ -216,7 +218,7 @@ The `know-envi-rebuild` working branch (tracked in [PR #1](https://github.com/Bh
 - institution activation/suspension and platform audit history
 - one-time bootstrap for the founder account; no default password is committed
 
-This work remains an open pull request and is not merged into `main` or released to Production. The legacy browser-local platform store described in earlier UI paths is not an authority for real institutions.
+The merged implementation includes the one-time operator bootstrap, institution application review, tenant activation/suspension, first-College-Admin invitations and platform audit history. Production use still depends on the release gates below; the legacy browser-local platform store is not an authority for real institutions.
 
 ## Local development demo
 
@@ -258,16 +260,16 @@ The institutional API includes:
 
 PostgreSQL schema changes are managed with Alembic. The API can be run locally with Docker Compose; see [Local development](docs/LOCAL_DEVELOPMENT.md). For a Windows laptop-hosted setup (website, API, PostgreSQL and same-Wi-Fi mobile access), see [Windows local server](docs/WINDOWS_LOCAL_SERVER.md) and the PowerShell scripts in `scripts/`.
 
-The fee workflow does not process money. A submitted UPI/bank/cash reference remains pending until authorized Accounts staff verify it. Payment gateway checkout, signed webhooks and reconciliation are not configured. Password reset email, MFA, login throttling, secure document storage, external notifications and a production deployment are also outstanding.
+The fee workflow does not process money. A submitted UPI/bank/cash reference remains pending until authorized Accounts staff verify it. Payment gateway checkout, signed webhooks and reconciliation are not configured. Persistent signup/sign-in throttling is implemented; email verification, password reset/recovery, MFA and external notification delivery remain outstanding. Assignment files have a tenant-private storage workflow, but production object storage, malware scanning, retention controls and backup/restore validation still need release work. The Vercel frontend and API are connected to `main`; a successful hosted build is not, by itself, approval for a real-college pilot.
 
 ## Technology
 
 ### Web
 
-- Next.js 14
-- React 18
-- TypeScript
-- Tailwind CSS
+- Next.js 16.5.0
+- React 19.3.1
+- TypeScript 5.6.3
+- Tailwind CSS 3.4.15
 - Zustand
 - Axios
 - Lucide React
@@ -390,18 +392,18 @@ EDU_ONE/
 
 The institutional API and the new platform onboarding layer are development foundations, not a claim that open public onboarding or a regulated institutional production rollout is ready. Before real institutional use, complete an independent security review and operational readiness work, including:
 
-1. persistent login throttling/lockout, password reset/invitation delivery and optional MFA
+1. email verification, password reset/recovery, invitation delivery and optional MFA; persistent signup/sign-in throttling is already implemented
 2. verification of tenant boundaries and resource scopes across every route and database relationship
 3. production PostgreSQL hosting, encrypted backups and tested restore procedures
 4. HTTPS, secure same-site frontend/API cookie deployment, managed secrets and monitoring
-5. private file storage with type/size validation, malware scanning and short-lived access
+5. production object storage, malware scanning, short-lived download access, retention and restore testing for the existing private assignment-file workflow
 6. verified payment-provider checkout/webhooks and finance reconciliation
 7. privacy notices, consent, retention/deletion rules and institutional data-processing agreements
 8. accessible UI review, end-to-end workflows and load testing
 9. human review for academic-risk analytics; no automated high-stakes student decisions
-10. production deployment and incident-response runbooks
+10. production database-migration sign-off, end-to-end release verification, monitoring and incident-response runbooks
 
-GitHub Pages hosts only the static frontend. It does not host FastAPI or PostgreSQL. A real institutional deployment needs a separately hosted API and database, with the frontend/API configured on a compatible same-site domain for secure refresh cookies.
+GitHub Pages hosts only the optional static portfolio/demo frontend; it does not host FastAPI or PostgreSQL. The Vercel frontend and API are deployed separately from `main`. Before a real institutional pilot, verify the production database migrations, environment/secrets, trusted origins, same-site refresh-cookie behavior, backups and restore procedures, monitoring and the remaining controls above.
 
 See [Local development](docs/LOCAL_DEVELOPMENT.md) for the supported development setup and the repository's remaining boundaries.
 

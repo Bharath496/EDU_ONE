@@ -1,10 +1,13 @@
-# EDU_ONE / Know Envi — Project Status
+# EDU_ONE — Project Status
 
-Status reviewed: 5 December 2026  
-Working branch: `know-envi-rebuild`  
-Latest full Project CI checkpoint: `8214ce47af5395957364a4c4d58afb1375ce7bd9`. Frontend lint, TypeScript, production build and local Next.js server/signup smoke test passed; the API suite passed **157 tests**, all 20 Alembic migrations validated, Docker Compose configuration and API image build passed, the PostgreSQL/API readiness integration stack passed, and Windows PowerShell syntax checks passed. Dependency Security Audit also passed (npm audit and pip-audit).  
-`main` remains at its original base commit: `9942dfb2081d47e333101456afeaeeb0ca35f48a`  
+Status reviewed: 11 December 2026  
+Active branch: `main` ([current branch](https://github.com/Bharath496/EDU_ONE/tree/main))  
+Current `main` Project CI: [run 48747115047](https://github.com/Bharath496/EDU_ONE/actions/runs/48747115047) passed on commit `91ccee30cde9e76c99c23d7e413567535f8cdd21`; web, API and Windows script jobs all passed. The `actions/configure-pages@v6` update also passed Project CI and Dependency Security Audit on PR #4.  
+The Platform Owner foundation, institution onboarding, signup contrast fix, configured Platform Owner email fix, GitHub Actions upgrades, Python API dependency updates and Next.js 16 / React 19 compatibility fixes are merged into `main`.  
+The latest reviewed Vercel production frontend and API deployments for `main` are both `READY` on commit `91ccee30cde9e76c99c23d7e413567535f8cdd21`. GitHub Pages remains an optional static demo only; it does not host the institutional API or PostgreSQL database.  
 Repository: `Bharath496/EDU_ONE`
+
+This page is the current status snapshot. Dated sections below are historical implementation notes; when an older note conflicts with this snapshot, this section and the current `main` branch are authoritative. A green build does not replace institution-specific production security, data-protection and operational sign-off.
 
 This document supersedes the original audit's snapshot when describing work added after its base commit. The original audit remains useful as a record of the risks found in the prototype.
 
@@ -84,10 +87,10 @@ The latest verified code commit includes the complete role-aware registration an
 - Shared password policy updated: all newly created or reset passwords must be at least 8 characters and include uppercase, lowercase, a number and a special character. Backend validation is authoritative; signup and invitation forms mirror the rule. Existing credentials remain usable for sign-in until changed.
 
 
-The `know-envi-rebuild` working branch includes the platform-owner foundation, independent of the institution-user system. It is part of PR #1 and has not been merged into `main` or promoted to Production.
+The Platform Owner foundation described below is now merged into `main`. It remains a separate platform identity and session type, independent of institution-user accounts. The implementation merge does not mean production bootstrap, SMTP and live tenant onboarding have been completed.
 
 - Platform Owner identity and sessions use their own tables and an explicitly typed access token; the platform token cannot authenticate against institutional routes, and institutional tokens cannot authenticate against platform-owner routes.
-- One-time operator bootstrap creates Bharath (`k.bharath6474@gmail.com`) with the display title Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
+- One-time operator bootstrap provisions the configured founder account with the display title Authorizer. The bootstrap script requires a secure operator-supplied password and explicit confirmation. No default password is committed or printed.
 - Public institution applications capture institution and authorized representative details. Applications are rate-limited and enter a human-review queue.
 - Platform Owner can mark applications under review, request information, approve or reject them with an audit record.
 - Approval creates an inactive institution tenant with `onboarding_status=awaiting_admin`; it does not fabricate users or student records.
@@ -95,7 +98,7 @@ The `know-envi-rebuild` working branch includes the platform-owner foundation, i
 - Platform Owner can list institutions, suspend/reactivate active institutions with a reason, and inspect platform audit history. Platform privileges do not grant access to private institutional student, parent, staff, academic, finance, file or messaging records.
 - Frontend includes separate Platform Owner sign-in, database-backed owner console, public institution application form and first-admin invitation acceptance page.
 - Added migration 0020, focused API tests, setup documentation and safe environment placeholders. No additional third-party Python/npm package is required; invitation email uses Python's standard SMTP/TLS libraries.
-- Production migration, owner bootstrap, SMTP configuration and redeployment are not part of this Preview verification. The work remains in PR #1 and is not merged into `main`.
+- The code and migration are merged into `main`; running the production migration, executing the one-time owner bootstrap, configuring SMTP and verifying the deployed owner/admin invitation flow remain release operations.
 
 ### Platform onboarding configuration
 
@@ -103,18 +106,17 @@ Required production configuration includes database/JWT secrets, exact trusted/C
 
 ## Remaining work before a production pilot
 
-- College Admin invitation delivery supports configured SMTP and a manual one-time Gmail handoff fallback. Production SMTP is not configured. Email verification for public institutional signups, owner/admin password reset, recovery, MFA, and production-ready abuse controls remain incomplete.
-- Independent full tenant-isolation/security review and authorization tests for every route/resource combination. The latest Codex code-review findings were fixed and resolved, but the separate Codex security review could not run because this repository has no Codex environment configured.
-- Full tenant-isolation review, database-level tenant-consistency constraints and authorization tests for every route/resource combination.
-- Production database hosting, secrets management, HTTPS, backup/restore drills, monitoring and incident response.
+- College Admin invitation delivery supports configured SMTP and a manual one-time handoff fallback. Production SMTP is not configured. Email verification for public institutional signups, owner/admin password reset and recovery, and MFA remain incomplete. Persistent signup/sign-in throttling has been implemented; independently validate production thresholds and monitoring.
+- Independent full tenant-isolation/security review, database-level tenant-consistency constraints and authorization tests for every route/resource combination. The separate independent security review has not been completed.
+- Production database migration sign-off, secrets/environment review, HTTPS/trusted-origin verification, encrypted backup and tested restore drills, monitoring and incident response.
 - Same-site frontend/API deployment configuration for refresh-cookie reliability and production verification of the separate platform refresh-cookie path.
-- Private document storage, upload validation, malware scanning and short-lived download access.
+- Production object storage, malware scanning, short-lived download access, retention policy and restore validation for the implemented tenant-private assignment-file workflow.
 - Payment gateway checkout, signed provider webhooks and reconciliation; current finance verification is manual.
 - Email/SMS/push notification delivery.
 - Complete academic hierarchy lifecycle (edit/archive/transfer), subject-to-programme/class mapping, and migration of remaining legacy free-text scope references. The core Department/Programme/Class entities, admin screens and HOD/Class Advisor assignment scopes are now implemented.
 - Additional analytics inputs such as trend history, assignment completion and mentor context; current early-support scoring uses only locked attendance and published exam marks.
 - Hall-ticket PDF/print export, bulk seating import and institution-approved exception handling; repeat/backlog and academic-year GPA rules; production object-storage integration, malware scanning, file retention and backup/restore validation; richer student/parent services.
-- End-to-end, accessibility, load and independent security testing.
+- Full browser end-to-end, accessibility, load and independent security testing across institution, roles and real-device layouts.
 - Institutional privacy/consent, retention/deletion and data-processing policies.
 
 ## Safety decision
@@ -127,7 +129,7 @@ Do not load real student, parent, staff, attendance, examination or financial re
 - Added Windows laptop-hosting documentation covering same-Wi-Fi access, local secrets, firewall scope, troubleshooting and data-preservation warnings.
 - Updated the institutional workspace header so its role-specific navigation links become a horizontally scrollable, non-wrapping strip on narrow screens rather than overflowing the viewport.
 - Corrected the API client's expired-session redirect to the actual institutional sign-in route (/auth/sign-in).
-- These latest script and UI changes have been committed to know-envi-rebuild and read back from GitHub. They have **not** been executed on the user's Windows laptop in this session; PowerShell behavior, Docker startup, browser layouts on actual devices and backup restoration still require local verification. The final CI run now certifies the current code, including the local Next.js server smoke test. It does not replace execution on the user's own laptop.
+- These script and UI changes are merged into `main` and read back from GitHub. GitHub CI validates PowerShell syntax and the local Next.js server/signup route, but the scripts have **not** been executed on the user's Windows laptop in this review. Docker startup, browser layouts on actual devices and backup restoration still require local verification.
 
 
 ## Role-aware registration and local-server corrections — 29 November 2026
@@ -153,9 +155,9 @@ Do not load real student, parent, staff, attendance, examination or financial re
 
 ## Current branch verification and release gates — 3 December 2026
 
-- The frontend has a generated `apps/web/package-lock.json` resolving the declared Next.js 15.5.29 dependency set. The root `package.json` contains scripts only and deliberately has no root lockfile; this avoids Next.js treating the app as a multi-lockfile workspace. The frontend lockfile was generated with Node.js 24 and verified using a clean `npm ci` install.
+- The frontend has a generated `apps/web/package-lock.json` resolving Next.js 16.5.0 and React/React DOM 19.3.1. The root `package.json` contains scripts only and deliberately has no root lockfile; this avoids Next.js treating the app as a multi-lockfile workspace. The frontend lockfile is installed with Node.js 24 using a clean `npm ci` install. The React 19 AvatarGroup type issue and the removed Next.js 16 `next lint` command were corrected before merge.
 - Project CI, dependency audit and GitHub Pages build workflows now use Node.js 24 (matching the Vercel frontend project's configured Node major) and deterministic npm installs. GitHub Actions were upgraded to current Node 24-compatible major versions.
-- A lockfile refresh workflow runs when `apps/web/package.json` changes, regenerates the frontend lockfile, validates a clean `npm ci` install and frontend checks, and commits the lockfile update to the working branch.
+- A lockfile refresh workflow runs when `apps/web/package.json` changes, regenerates the frontend lockfile, validates a clean `npm ci` install and frontend checks, and commits the lockfile update to the active branch.
 - Preview database isolation remains database-level: `edu_one_preview` is separate from Production's `neondb`, but both reside on the same Neon endpoint/cluster. Preview readiness and ABC academic registration options were previously verified with HTTP 200; the Preview database has no Platform Owner bootstrap account.
 - The first College Admin invitation and pending student approval require authenticated, browser-level testing with the intended accounts. No administrator invitation has been sent, and no student request has been approved or rejected by this work.
 - Production SMTP is not configured. Do not treat the manual Gmail handoff as proof of delivery; verify the actual recipient and acceptance.
